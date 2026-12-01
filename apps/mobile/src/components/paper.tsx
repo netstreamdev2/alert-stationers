@@ -22,13 +22,26 @@ export const aislePattern = {
 } as const satisfies Record<string, PaperKind>;
 
 /** Fills its parent with a faint texture. `light` is for ink and pink surfaces. */
-export function PaperTexture({ kind, light, id }: { kind: PaperKind; light?: boolean; id: string }) {
+export function PaperTexture({
+  kind,
+  light,
+  id,
+  width = "100%",
+  height = "100%",
+}: {
+  kind: PaperKind;
+  light?: boolean;
+  id: string;
+  /** Exact size when the parent's size changes after first layout (cards that grow). */
+  width?: number | "100%";
+  height?: number | "100%";
+}) {
   const c = useColors();
   const rule = light ? alpha(c.onBrand, 0.07) : alpha(c.ink, 0.08);
   const size = kind === "ruled" ? 24 : kind === "grid" ? 18 : 14;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" importantForAccessibility="no-hide-descendants">
-      <Svg width="100%" height="100%">
+      <Svg width={width} height={height}>
         <Defs>
           <Pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse">
             {kind === "ruled" ? <Line x1="0" y1={size - 0.5} x2={size} y2={size - 0.5} stroke={rule} strokeWidth={1} /> : null}

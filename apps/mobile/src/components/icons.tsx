@@ -117,3 +117,72 @@ export const BellIcon = (p: IconProps) => (
     <Path d="M10 20.5a2.2 2.2 0 0 0 4 0" />
   </Icon>
 );
+
+// Account menu (interim; Astra's names: package, return, invoice, refund, map-pin, settings,
+// smartphone, help-circle, document, shield-lock, log-out).
+export const PackageIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z" />
+    <Path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.8 5.2l8.4 4.6" />
+  </Icon>
+);
+export const ReturnIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M9 7 5 11l4 4" />
+    <Path d="M5 11h9.5a4.5 4.5 0 0 1 0 9H12" />
+  </Icon>
+);
+export const InvoiceIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M6 3h9l3 3v15l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2L6 21V3Z" />
+    <Path d="M9 9h6M9 12.5h6M9 16h3.5" />
+  </Icon>
+);
+export const RefundIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx="12" cy="12" r="8.5" />
+    <Path d="M14.5 9.5c-.4-.9-1.4-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2.1-.6-2.5-1.5M12 6.5V8M12 16v1.5" />
+  </Icon>
+);
+export const MapPinIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M12 21s-6.5-5.4-6.5-11a6.5 6.5 0 0 1 13 0c0 5.6-6.5 11-6.5 11Z" />
+    <Circle cx="12" cy="10" r="2.4" />
+  </Icon>
+);
+export const SettingsIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx="12" cy="12" r="3" />
+    <Path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" />
+  </Icon>
+);
+export const SmartphoneIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+    <Path d="M11 18.5h2" />
+  </Icon>
+);
+export const HelpIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx="12" cy="12" r="8.5" />
+    <Path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 16.8v.2" />
+  </Icon>
+);
+export const DocumentIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M6 3h8l4 4v14H6V3Z" />
+    <Path d="M14 3v4h4M9 12h6M9 15.5h6" />
+  </Icon>
+);
+export const ShieldLockIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M12 3 5 5.8v5.4c0 4.4 3 8.2 7 9.8 4-1.6 7-5.4 7-9.8V5.8L12 3Z" />
+    <Rect x="9.3" y="11" width="5.4" height="4.2" rx="1" />
+    <Path d="M10.4 11V9.8a1.6 1.6 0 0 1 3.2 0V11" />
+  </Icon>
+);
+export const LogOutIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" />
+  </Icon>
+);

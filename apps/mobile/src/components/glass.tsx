@@ -56,9 +56,14 @@ export interface GlassProps {
   tone?: "paper" | "ink";
   /** Liquid Glass responds to touch (iOS 26). For buttons. */
   interactive?: boolean;
+  /**
+   * A card inside scrolling content. Android can't blur what it sits inside, so there it becomes
+   * a light frosted translucency over the screen's backdrop instead of a near-solid fill.
+   */
+  inline?: boolean;
 }
 
-export function Glass({ children, style, tone = "paper", interactive = false }: GlassProps) {
+export function Glass({ children, style, tone = "paper", interactive = false, inline = false }: GlassProps) {
   const c = useColors();
   const dark = useIsDark();
   const reduce = useReduceTransparency();
@@ -78,7 +83,11 @@ export function Glass({ children, style, tone = "paper", interactive = false }: 
     );
   }
 
-  const canBlur = Platform.OS === "ios" || (Platform.OS === "android" && target !== null);
+  if (inline && Platform.OS === "android") {
+    return <View style={[style, { backgroundColor: alpha(tone === "ink" ? c.contrast : c.surface, tone === "ink" ? 0.86 : 0.66) }, edge]}>{children}</View>;
+  }
+
+  const canBlur = Platform.OS === "ios" || (Platform.OS === "android" && target !== null && !inline);
   if (!canBlur) {
     return <View style={[style, { backgroundColor: alpha(base, tone === "ink" ? 0.96 : 0.92) }, edge]}>{children}</View>;
   }

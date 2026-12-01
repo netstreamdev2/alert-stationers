@@ -11,13 +11,18 @@ import { db } from "./supabase";
 export interface Account {
   id: string;
   email: string;
+  /** When the account was created (ISO). */
+  createdAt: string;
 }
 
 export function useAccount(): { account: Account | null; ready: boolean } {
   const [state, setState] = useState<{ account: Account | null; ready: boolean }>({ account: null, ready: false });
   useEffect(() => {
-    const read = (user: { id: string; email?: string | undefined; is_anonymous?: boolean | undefined } | null | undefined) =>
-      setState({ account: user && !user.is_anonymous && user.email ? { id: user.id, email: user.email } : null, ready: true });
+    const read = (user: { id: string; email?: string | undefined; is_anonymous?: boolean | undefined; created_at: string } | null | undefined) =>
+      setState({
+        account: user && !user.is_anonymous && user.email ? { id: user.id, email: user.email, createdAt: user.created_at } : null,
+        ready: true,
+      });
     void db.auth.getSession().then(({ data }) => read(data.session?.user));
     const { data } = db.auth.onAuthStateChange((_event, session) => read(session?.user));
     return () => data.subscription.unsubscribe();
