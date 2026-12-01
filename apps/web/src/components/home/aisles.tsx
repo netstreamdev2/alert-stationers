@@ -1,13 +1,15 @@
 import { categories, productsInCategory } from "@alert/core";
+import type { AislesSection } from "@alert/content";
 import Link from "next/link";
 import { categoryTile } from "@/components/product/tile";
 import { ArrowCircle, SectionHeading } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
-export function Aisles() {
+export function Aisles({ section }: { section: AislesSection }) {
+  const titleId = `${section.id}-title`;
   return (
-    <section aria-labelledby="aisles-title" className="reveal shell mt-16 lg:mt-24">
-      <SectionHeading id="aisles-title" eyebrow="Browse" title="Shop by aisle" href="/shop" linkLabel="All aisles" />
+    <section aria-labelledby={titleId} className="reveal shell mt-16 lg:mt-24">
+      <SectionHeading id={titleId} eyebrow={section.eyebrow} title={section.title} href={section.link.href} linkLabel={section.link.label} />
       <AisleGrid className="mt-6" />
     </section>
   );

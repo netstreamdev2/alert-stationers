@@ -1,0 +1,26 @@
+{
+  "name": "@alert/content",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The CMS content contract: section schemas, brand-safe tones and shapes, and default content. Shared by admin, web and app.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./signing": "./src/signing.ts"
+  },
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@alert/tokens": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@alert/core": "workspace:*",
+    "@types/node": "^24.19.2",
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  }
+}

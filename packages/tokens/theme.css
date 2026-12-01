@@ -1,0 +1,278 @@
+/* Shared theme for every Alert Stationers web app (store and admin): tokens, Tailwind theme, base
+   styles and stationery utilities. Imported after "tailwindcss". Colours must match ./src/index.ts. */
+
+/* ------------------------------------------------------------------
+   Design tokens. Provisional until the master logo arrives; values
+   mirror docs/astra/ASSET-BRIEF.md §2.3. Components never hard-code
+   colours: they use these tokens through Tailwind utilities.
+------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  --paper: #faf7f2;
+  --surface: #ffffff;
+  --ink: #1f1b1e;
+  --ink-soft: #3a3438;
+  --muted: #6b6168;
+  --line: #e9e2dd;
+  --line-strong: #d6ccc7;
+
+  /* Pink as text/accent on paper */
+  --pink: #b3125f;
+  --pink-press: #940e4e;
+  --pink-tint: #fce9f2;
+  /* Pink as text on ink surfaces */
+  --pink-bright: #f2559a;
+  /* Pink as a filled surface */
+  --brand: #b3125f;
+  --on-brand: #ffffff;
+  /* Exact logo colours (master SVG). Magenta is decorative only: never text */
+  --magenta: #f805f7;
+  --orchid: #a7538e;
+
+  /* Ink surfaces (hero cards) */
+  --contrast: #1f1b1e;
+  --on-contrast: #faf7f2;
+  --contrast-muted: #b9b1b5;
+
+  /* Product tile tints */
+  --tint-blush: #f8e4ec;
+  --tint-sand: #f3eadf;
+  --tint-sage: #e5ede3;
+  --tint-sky: #e3ecf4;
+  --tint-lilac: #ede5f1;
+  --tint-butter: #f6f0d9;
+
+  --success: #1e7a4c;
+  --warning: #a86200;
+  --error: #c8410f;
+
+  /* Single-series charts (validated against the light card surface) */
+  --chart: #b3125f;
+
+  /* Device frames in product mock-ups */
+  --device: #0b0a0b;
+
+  /* Printed paper in illustrations: stays paper-white in both themes */
+  --sheet: #fffdf8;
+  --on-sheet: #1f1b1e;
+  --sheet-rule: rgb(31 27 30 / 0.12);
+
+  --rule: color-mix(in oklab, var(--ink) 8%, transparent);
+  --focus: var(--pink);
+  --lift: 0 1px 2px rgb(31 27 30 / 0.05), 0 20px 44px -20px rgb(31 27 30 / 0.3);
+  /* Grounds a product cut-out on its tile */
+  --shot-shadow: drop-shadow(0 14px 14px rgb(31 27 30 / 0.16));
+
+  /* Motion: brisk, forward, settles with a small overshoot */
+  --e-snap: cubic-bezier(0.3, 1.35, 0.5, 1);
+  --e-glide: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --paper: #151214;
+    --surface: #1e1a1d;
+    --ink: #f4eff2;
+    --ink-soft: #d9d0d5;
+    --muted: #b3a9af;
+    --line: #352e33;
+    --line-strong: #4a4247;
+
+    --pink: #f2559a;
+    --pink-press: #ff7ab3;
+    --pink-tint: #3a1528;
+    --brand: #9e1452;
+
+    --contrast: #262024;
+    --on-contrast: #f4eff2;
+
+    --tint-blush: #36202b;
+    --tint-sand: #2f2821;
+    --tint-sage: #212a22;
+    --tint-sky: #1d2630;
+    --tint-lilac: #2b2331;
+    --tint-butter: #2e2a1c;
+
+    --success: #4cc38a;
+    --warning: #f0a43a;
+    --error: #ff7a4d;
+
+    --lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 20px 44px -20px rgb(0 0 0 / 0.75);
+    --shot-shadow: drop-shadow(0 14px 14px rgb(0 0 0 / 0.45));
+    /* Validated against the dark card surface */
+    --chart: #e8488f;
+  }
+}
+
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --radius-tile: 1.5rem;
+  --radius-card: 2rem;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-pink: var(--pink);
+  --color-pink-press: var(--pink-press);
+  --color-pink-tint: var(--pink-tint);
+  --color-pink-bright: var(--pink-bright);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-magenta: var(--magenta);
+  --color-orchid: var(--orchid);
+  --color-contrast: var(--contrast);
+  --color-on-contrast: var(--on-contrast);
+  --color-contrast-muted: var(--contrast-muted);
+  --color-tint-blush: var(--tint-blush);
+  --color-tint-sand: var(--tint-sand);
+  --color-tint-sage: var(--tint-sage);
+  --color-tint-sky: var(--tint-sky);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-butter: var(--tint-butter);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-device: var(--device);
+  --color-chart: var(--chart);
+  --color-sheet: var(--sheet);
+  --color-on-sheet: var(--on-sheet);
+  --color-sheet-rule: var(--sheet-rule);
+
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --shadow-lift: var(--lift);
+  --ease-snap: var(--e-snap);
+  --ease-glide: var(--e-glide);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--magenta) 30%, transparent);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* Lock page scroll while a modal (e.g. the mobile menu) is open */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+/* ---------------------------- Utilities ---------------------------- */
+@utility shell {
+  width: 100%;
+  max-width: 82.5rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 64rem) {
+    padding-inline: 2rem;
+  }
+}
+
+/* Headings: heavy, tightly tracked */
+@utility type-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+/* Accent phrases: elegant serif italic, lighter than the heading around it */
+@utility type-accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+@utility eyebrow {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Stationery textures */
+@utility pattern-ruled {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 23px, var(--rule) 23px 24px);
+}
+@utility pattern-grid {
+  background-image:
+    linear-gradient(var(--rule) 1px, transparent 1px),
+    linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+@utility pattern-dots {
+  background-image: radial-gradient(var(--rule) 1.2px, transparent 1.6px);
+  background-size: 14px 14px;
+}
+/* Use on ink or pink surfaces so textures stay subtle */
+@utility rule-light {
+  --rule: rgb(255 255 255 / 0.07);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ------------------------- Banner shapes -------------------------
+   The CMS shape library (@alert/content `bannerShapes`). Staff pick one of these per banner;
+   there is no free-form shape. Masks clip outlines, so focus rings go on a child, never here. */
+@utility shape-card {
+  border-radius: var(--radius-card);
+}
+/* A crisp sticker edge, like the product Tags */
+@utility shape-crisp {
+  border-radius: 0.375rem;
+}
+/* A round bite out of the top-right corner, echoing the notched "+" on product tiles */
+@utility shape-notched {
+  border-radius: var(--radius-card);
+  mask: radial-gradient(circle at 100% 0, transparent 2.75rem, #000 calc(2.75rem + 0.5px));
+}
+/* A window arch: tall rounded top, card corners below */
+@utility shape-arch {
+  border-radius: 14rem 14rem var(--radius-card) var(--radius-card);
+}
+/* A tear-off coupon: half-circle cut-outs on both sides */
+@utility shape-ticket {
+  border-radius: var(--radius-card);
+  mask:
+    radial-gradient(circle at 0 50%, transparent 1rem, #000 calc(1rem + 0.5px)) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 1rem, #000 calc(1rem + 0.5px)) right / 51% 100% no-repeat;
+}

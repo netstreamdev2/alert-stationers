@@ -1,27 +1,18 @@
-import { getProducts } from "@alert/core";
+import { findProducts } from "@alert/core";
+import type { ProductsSection } from "@alert/content";
 import { ProductCard } from "@/components/product/product-card";
 import { SectionHeading } from "@/components/ui";
 
-export function ProductSection({
-  id,
-  eyebrow,
-  title,
-  href,
-  linkLabel,
-  slugs,
-}: {
-  id: string;
-  eyebrow: string;
-  title: string;
-  href: string;
-  linkLabel: string;
-  slugs: readonly string[];
-}) {
+/** A shelf of products staff picked. Products that no longer exist are skipped; an empty shelf shows nothing. */
+export function ProductSection({ section }: { section: ProductsSection }) {
+  const products = findProducts(section.products);
+  if (products.length === 0) return null;
+  const titleId = `${section.id}-title`;
   return (
-    <section aria-labelledby={id} className="reveal shell mt-16 lg:mt-24">
-      <SectionHeading id={id} eyebrow={eyebrow} title={title} href={href} linkLabel={linkLabel} />
+    <section aria-labelledby={titleId} className="reveal shell mt-16 lg:mt-24">
+      <SectionHeading id={titleId} eyebrow={section.eyebrow} title={section.title} href={section.link.href} linkLabel={section.link.label} />
       <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-4 lg:grid-cols-4">
-        {getProducts(slugs).map((product) => (
+        {products.map((product) => (
           <li key={product.slug}>
             <ProductCard product={product} />
           </li>

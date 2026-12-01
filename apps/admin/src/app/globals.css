@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "@alert/tokens/theme.css";
+
+/* The admin shares the store's theme, so previews and controls speak the same visual language. */
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatRand, percentOff } from "../src/money";
-import { countdownParts, formatShortDateSA } from "../src/time";
+import { countdownParts, formatDateTimeSA, formatShortDateSA } from "../src/time";
 
 describe("formatRand", () => {
   it("formats cents as rand with SA grouping", () => {
@@ -30,6 +30,9 @@ describe("time", () => {
     expect(formatShortDateSA("2026-12-31T21:59:59.000Z")).toBe("31 Dec");
     // 22:30 UTC on 31 Dec is already 1 Jan in Johannesburg.
     expect(formatShortDateSA("2026-12-31T22:30:00.000Z")).toBe("1 Jan");
+    // Date and time together, in SA time, across midnight UTC.
+    expect(formatDateTimeSA("2026-12-01T07:42:00.000Z")).toBe("1 Dec, 09:42");
+    expect(formatDateTimeSA("2026-12-31T22:05:00.000Z")).toBe("1 Jan, 00:05");
   });
 
   it("splits a countdown and ends at zero", () => {

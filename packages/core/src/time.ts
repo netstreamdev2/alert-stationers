@@ -11,6 +11,13 @@ export function formatShortDateSA(iso: string): string {
   return `${sa.getUTCDate()} ${MONTHS[sa.getUTCMonth()]}`;
 }
 
+/** "2026-12-01T07:42:00Z" -> "1 Dec, 09:42" (in SA time). */
+export function formatDateTimeSA(iso: string): string {
+  const sa = new Date(Date.parse(iso) + SA_OFFSET_MS);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${formatShortDateSA(iso)}, ${pad(sa.getUTCHours())}:${pad(sa.getUTCMinutes())}`;
+}
+
 export interface CountdownParts {
   days: number;
   hours: number;

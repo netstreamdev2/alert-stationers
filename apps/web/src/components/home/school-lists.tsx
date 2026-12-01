@@ -6,15 +6,10 @@ import {
   schoolLists,
   type SchoolList,
 } from "@alert/core";
+import type { SchoolListsSection as Section } from "@alert/content";
 import Link from "next/link";
 import { CheckIcon } from "@/components/icons";
 import { ArrowCircle, Label } from "@/components/ui";
-
-const steps = [
-  { title: "Find your school", body: "Search for your school, or pick it from the list." },
-  { title: "Choose the grade", body: "See every item and quantity the school asks for." },
-  { title: "Add it all in one tap", body: "Then swap brands or remove what you already have." },
-];
 
 function SchoolListTile({ list }: { list: SchoolList }) {
   const total = schoolListTotalCents(list);
@@ -58,18 +53,25 @@ function SchoolListTile({ list }: { list: SchoolList }) {
   );
 }
 
-export function SchoolListsSection() {
+export function SchoolListsSection({ section }: { section: Section }) {
+  const titleId = `${section.id}-title`;
   return (
-    <section aria-labelledby="lists-title" className="reveal shell mt-16 lg:mt-24">
+    <section aria-labelledby={titleId} className="reveal shell mt-16 lg:mt-24">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="flex flex-col justify-center pb-4 lg:col-span-4 lg:pb-0 lg:pr-8">
-          <Label>School lists</Label>
-          <h2 id="lists-title" className="type-display mt-3 text-[2rem] font-extrabold leading-none sm:text-[2.5rem]">
-            Every item on the list. <span className="type-accent text-pink">Sorted.</span>
+          <Label>{section.label}</Label>
+          <h2 id={titleId} className="type-display mt-3 text-[2rem] font-extrabold leading-none sm:text-[2.5rem]">
+            {section.heading.text}
+            {section.heading.accent ? (
+              <>
+                {" "}
+                <span className="type-accent text-pink">{section.heading.accent}</span>
+              </>
+            ) : null}
           </h2>
           <ol className="mt-7 space-y-5">
-            {steps.map((step, index) => (
-              <li key={step.title} className="flex gap-4">
+            {section.steps.map((step, index) => (
+              <li key={index} className="flex gap-4">
                 <span aria-hidden="true" className="type-accent w-7 shrink-0 text-[2.25rem] leading-[0.85] text-pink">
                   {index + 1}
                 </span>

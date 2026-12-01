@@ -3,28 +3,10 @@
  * nothing it mustn't see (cost price, supplier, reorder levels, bin location).
  * Use this whenever product data crosses into a client component.
  */
+import type { PublicProduct } from "./public-schema";
 import type { Product } from "./schema";
 
-export type PublicOption = {
-  key: string;
-  label: string;
-  stock: number;
-  swatch?: string;
-  priceCents?: number;
-  image?: string;
-};
-
-export type PublicProduct = Pick<
-  Product,
-  "slug" | "name" | "brand" | "category" | "subcategory" | "description" | "specs" | "priceCents" | "tags"
-> & {
-  special?: { priceCents: number; endsAt?: string };
-  stock?: number;
-  options?: { kind: "colour" | "pack"; values: PublicOption[] };
-  bulk?: { minQty: number; priceCents: number };
-  image?: string;
-  gallery?: string[];
-};
+export type { PublicOption, PublicProduct } from "./public-schema";
 
 export function toPublicProduct(p: Product): PublicProduct {
   return {

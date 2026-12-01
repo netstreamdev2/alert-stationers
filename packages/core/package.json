@@ -10,6 +10,7 @@
     "./money": "./src/money.ts",
     "./time": "./src/time.ts",
     "./pricing": "./src/catalogue/pricing.ts",
+    "./public": "./src/catalogue/public-schema.ts",
     "./orders": "./src/orders.ts"
   },
   "scripts": {

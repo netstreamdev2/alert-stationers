@@ -1,0 +1,24 @@
+{
+  "name": "@alert/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Design tokens shared by every Alert Stationers app. theme.css is the web theme, checked against these by test.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": {
+      "style": "./theme.css",
+      "default": "./theme.css"
+    }
+  },
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5",
+    "vitest": "^5.1.0"
+  }
+}

@@ -17,6 +17,20 @@ export function getProduct(slug: string): Product {
   return product;
 }
 
+/** Like getProduct, but undefined instead of throwing: for slugs that come from published content. */
+export function findProduct(slug: string): Product | undefined {
+  return products.find((p) => p.slug === slug);
+}
+
+/** The products that exist, in order, skipping any slug that doesn't. */
+export function findProducts(slugs: readonly string[]): Product[] {
+  return slugs.map(findProduct).filter((p): p is Product => p !== undefined);
+}
+
+export function findSchoolList(slug: string): SchoolList | undefined {
+  return schoolLists.find((l) => l.slug === slug);
+}
+
 export function getProducts(slugs: readonly string[]): Product[] {
   return slugs.map(getProduct);
 }
