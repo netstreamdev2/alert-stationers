@@ -1,0 +1,126 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, Label, ScreenHeader } from "@/components/chrome";
+import { Field } from "@/components/field";
+import { Press } from "@/components/press";
+import { Text } from "@/components/text";
+import { startSignIn, useFinishSignIn, type PendingSignIn } from "@/lib/account";
+import { space } from "@/theme";
+
+/** Where to go after signing in: only screens in this app. */
+const APP_PATHS = new Set(["/checkout", "/account", "/bag", "/wishlist"]);
+
+export default function SignIn() {
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ next?: string }>();
+  const next = params.next && APP_PATHS.has(params.next) ? params.next : "/account";
+  const finish = useFinishSignIn();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [pending, setPending] = useState<PendingSignIn | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    setBusy(true);
+    setError(null);
+    const result = await startSignIn(email);
+    setBusy(false);
+    if (result.ok) setPending(result.value);
+    else setError(result.error);
+  }
+
+  async function verify() {
+    if (!pending) return;
+    setBusy(true);
+    setError(null);
+    const result = await finish(pending, code);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    router.dismissTo(next as "/checkout");
+  }
+
+  return (
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScreenHeader title="Sign in" back />
+      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space[8] }]} keyboardShouldPersistTaps="handled">
+        <Label>Your account</Label>
+        <Text size="hero" weight="extrabold" display accessibilityRole="header">
+          Sign in{" "}
+          <Text accent size="hero" color="pink">
+            with a code.
+          </Text>
+        </Text>
+        <Text size="bodyLg" color="inkSoft">
+          No password to remember. We email you a code; it signs you in, or creates your account if you&rsquo;re new. Your bag comes with you.
+        </Text>
+
+        {pending ? (
+          <View style={styles.form}>
+            <Text size="body" color="inkSoft" accessibilityLiveRegion="polite">
+              We&rsquo;ve sent a code to{" "}
+              <Text size="body" weight="bold">
+                {pending.email}
+              </Text>
+              . It can take a minute to arrive.
+            </Text>
+            <Field
+              label="Code"
+              value={code}
+              onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 10))}
+              keyboardType="number-pad"
+              textContentType="oneTimeCode"
+              autoComplete="one-time-code"
+              autoFocus
+              error={error ?? undefined}
+            />
+            <Button label={busy ? "Checking…" : "Sign in"} onPress={() => void verify()} />
+            <Press
+              accessibilityLabel="Use a different email"
+              onPress={() => {
+                setPending(null);
+                setCode("");
+                setError(null);
+              }}
+              style={styles.link}
+            >
+              <Text size="small" weight="semibold" color="muted">
+                Use a different email
+              </Text>
+            </Press>
+          </View>
+        ) : (
+          <View style={styles.form}>
+            <Field
+              label="Email"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect={false}
+              error={error ?? undefined}
+            />
+            <Button label={busy ? "Sending…" : "Email me a code"} onPress={() => void send()} />
+            <Text size="caption" color="muted" align="center">
+              We only use your email for your account and orders unless you say otherwise.
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  body: { paddingHorizontal: space[5], gap: space[3] },
+  form: { marginTop: space[4], gap: space[4] },
+  link: { alignSelf: "center", paddingVertical: space[2] },
+});

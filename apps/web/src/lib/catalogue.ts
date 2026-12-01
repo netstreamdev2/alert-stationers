@@ -21,12 +21,12 @@ async function loadCatalogueData(): Promise<CatalogueData> {
   cacheLife("minutes");
 
   const db = publicDb();
-  const [categories, products, availability, lists] = await Promise.all([
+  const [categories, products, availability, lists, liveSpecials] = await Promise.all([
     db.from("categories").select("slug, name, blurb, position, subcategories(slug, name, position)").order("position"),
     db
       .from("products")
       .select(
-        "slug, name, brand, category_slug, subcategory_slug, description, specs, price_cents, special_price_cents, special_starts_at, special_ends_at, bulk_min_qty, bulk_price_cents, option_kind, tags, image, gallery, position, variants(id, option_key, option_label, swatch, price_cents, image, position, active)",
+        "id, slug, name, brand, category_slug, subcategory_slug, description, specs, price_cents, special_price_cents, special_starts_at, special_ends_at, bulk_min_qty, bulk_price_cents, option_kind, tags, image, gallery, position, variants(id, option_key, option_label, swatch, price_cents, image, position, active)",
       )
       .order("position")
       .order("slug"),
@@ -35,13 +35,14 @@ async function loadCatalogueData(): Promise<CatalogueData> {
       .from("school_lists")
       .select("slug, school, grade, position, school_list_items(position, qty, variants(option_key, products(slug)))")
       .order("position"),
+    db.rpc("live_special_product_ids"),
   ]);
-  const failed = [categories, products, availability, lists].find((r) => r.error);
+  const failed = [categories, products, availability, lists, liveSpecials].find((r) => r.error);
   if (failed?.error) throw new Error(`Catalogue unavailable: ${failed.error.message}`);
 
   const stock = new Map((availability.data ?? []).map((row) => [row.variant_id, row.available]));
-  // Read once per cache fill; a special that starts later shows within a minute of starting.
-  const now = Date.now();
+  // The database decides which specials are live (its clock), so pages never read the time.
+  const live = new Set(liveSpecials.data ?? []);
 
   const parsedCategories: PublicCategory[] = (categories.data ?? []).flatMap((c) => {
     const result = publicCategorySchema.safeParse({
@@ -56,10 +57,7 @@ async function loadCatalogueData(): Promise<CatalogueData> {
 
   const parsedProducts: PublicProduct[] = (products.data ?? []).flatMap((p) => {
     const variants = p.variants.filter((v) => v.active).sort((a, b) => a.position - b.position);
-    const specialLive =
-      p.special_price_cents !== null &&
-      (p.special_starts_at === null || Date.parse(p.special_starts_at) <= now) &&
-      (p.special_ends_at === null || Date.parse(p.special_ends_at) > now);
+    const specialLive = p.special_price_cents !== null && live.has(p.id);
     const single = p.option_kind ? undefined : variants[0];
     const result = publicProductSchema.safeParse({
       slug: p.slug,

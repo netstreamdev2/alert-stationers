@@ -3,7 +3,8 @@
  * only ever returns their own. Mapped to the shared Order shape the order pages already use.
  */
 import { addressSchema, type Order } from "@alert/core";
-import { shopperDb } from "./shopper";
+import { shopperDb, type ShopperDb } from "./shopper";
+import { serviceDb } from "./supabase-service";
 
 const SELECT =
   "id, number, channel, status, fulfilment, payment_method, contact, address, subtotal_cents, delivery_cents, total_cents, paid_at, created_at, order_lines(position, product_slug, option_key, option_label, name, qty, unit_price_cents), order_events(kind, at)";
@@ -72,9 +73,9 @@ function toOrder(row: Row): ShopperOrder {
   };
 }
 
-export async function readOrder(number: string): Promise<ShopperOrder | null> {
+export async function readOrder(number: string, as?: ShopperDb): Promise<ShopperOrder | null> {
   if (!/^AS-\d{6,9}$/.test(number)) return null;
-  const db = await shopperDb();
+  const db = as ?? (await shopperDb());
   const { data, error } = await db.from("orders").select(SELECT).eq("number", number).maybeSingle();
   if (error || !data) return null;
   return toOrder(data as unknown as Row);
@@ -85,4 +86,12 @@ export async function readOrders(): Promise<ShopperOrder[]> {
   const { data, error } = await db.from("orders").select(SELECT).order("created_at", { ascending: false }).limit(50);
   if (error || !data) return [];
   return (data as unknown as Row[]).map(toOrder);
+}
+
+/**
+ * SERVER ONLY, bypassing Row Level Security: for a request already authorised another way (a
+ * verified signed payment link). Never call it on the strength of user input alone.
+ */
+export async function readOrderAsServer(number: string): Promise<ShopperOrder | null> {
+  return readOrder(number, serviceDb());
 }

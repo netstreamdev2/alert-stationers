@@ -7,6 +7,9 @@ const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
  * is cached or indexed. It frames only the store's preview pages, and nothing may frame it.
  */
 const nextConfig: NextConfig = {
+  // Browser console forwarding writes to .next/dev/logs on every page load, which re-triggered
+  // Turbopack rebuilds and reloaded open pages in a loop. Read browser logs in the browser.
+  logging: { browserToTerminal: false },
   reactCompiler: true,
   poweredByHeader: false,
   transpilePackages: ["@alert/core", "@alert/content", "@alert/db", "@alert/tokens"],

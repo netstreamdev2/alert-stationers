@@ -5,6 +5,7 @@ import { OrderFacts, OrderLines, OrderTotals } from "@/components/orders/order-d
 import { OrderTracker } from "@/components/orders/order-tracker";
 import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { currentAccount } from "@/lib/account";
 import { readOrder } from "@/lib/orders";
 
@@ -21,6 +22,7 @@ export default function OrderPage({ params }: PageProps<"/orders/[id]">) {
 }
 
 async function OrderView({ params }: { params: PageProps<"/orders/[id]">["params"] }) {
+  await connection();
   const { id } = await params;
   if (!(await currentAccount())) redirect(`/sign-in?next=/orders/${encodeURIComponent(id)}`);
   const order = await readOrder(id);

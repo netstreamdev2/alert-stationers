@@ -1148,6 +1148,10 @@ export type Database = {
           variant_id: string
         }[]
       }
+      live_special_product_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       order_create: {
         Args: {
           p_address: Json

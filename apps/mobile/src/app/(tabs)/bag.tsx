@@ -9,6 +9,7 @@ import { Press } from "@/components/press";
 import { ProductImage, tintOf } from "@/components/product-ui";
 import { useTabBarClearance } from "@/components/tab-bar";
 import { Text } from "@/components/text";
+import { useAccount } from "@/lib/account";
 import { skuNames, useBag, useBagActions, usePricedBag } from "@/lib/bag";
 import { useCatalogue } from "@/lib/catalogue";
 import { control, icon, radius, space, useColors } from "@/theme";
@@ -35,6 +36,7 @@ export default function Bag() {
   const clearance = useTabBarClearance();
   const catalogue = useCatalogue();
   const bag = useBag();
+  const { account } = useAccount();
   const priced = usePricedBag(catalogue.data, bag.data);
   const { setQty, recheck, pending } = useBagActions();
   const [updates, setUpdates] = useState<string[]>([]);
@@ -202,14 +204,22 @@ export default function Bag() {
           <Text size="caption" color="muted" align="right">
             Includes VAT
           </Text>
-          <View style={[styles.checkout, { backgroundColor: c.line }]} accessible accessibilityRole="text" accessibilityLabel="Checkout: coming in the next build. You'll sign in with a code we email you, so you can track your order.">
-            <Text size="label" weight="bold" color="muted">
-              Checkout comes next
+          <Press
+            accessibilityLabel={account ? "Check out" : "Sign in to check out"}
+            onPress={() => router.push(account ? "/checkout" : "/sign-in?next=/checkout")}
+            haptic
+            scaleTo={0.98}
+            style={[styles.checkout, { backgroundColor: c.brand }]}
+          >
+            <Text size="label" weight="bold" color="onBrand">
+              {account ? "Check out" : "Sign in to check out"}
             </Text>
-          </View>
-          <Text size="small" color="muted" align="center">
-            You&rsquo;ll sign in with a code we email you, so you can track your order and ask for returns.
-          </Text>
+          </Press>
+          {account ? null : (
+            <Text size="small" color="muted" align="center">
+              We email you a code: no password. You can then track your order and ask for returns.
+            </Text>
+          )}
         </View>
       </ScrollView>
     </View>

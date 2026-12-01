@@ -17,23 +17,30 @@ export function MockGateway({
   totalCents,
   payment,
   declined: initiallyDeclined,
+  link,
 }: {
   id: string;
   totalCents: number;
   payment: PaymentMethod;
   declined: boolean;
+  /** Set when opened from the app with a signed payment link. */
+  link?: string | undefined;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [choice, setChoice] = useState<"approve" | "decline" | null>(null);
   const [declined, setDeclined] = useState(initiallyDeclined);
+  const [paidInApp, setPaidInApp] = useState(false);
 
   function respond(outcome: "approve" | "decline") {
     setChoice(outcome);
     startTransition(async () => {
-      const result = await payWithTestGateway(id, outcome);
-      if (result.ok && outcome === "approve") router.push(`/orders/${id}?paid=1`);
-      else setDeclined(true);
+      const result = await payWithTestGateway(id, outcome, link);
+      if (result.ok && outcome === "approve") {
+        // From the app: it's tracking the order live, so send the shopper back there.
+        if (link) setPaidInApp(true);
+        else router.push(`/orders/${id}?paid=1`);
+      } else setDeclined(true);
     });
   }
 
@@ -63,7 +70,13 @@ export function MockGateway({
             </div>
           </dl>
 
-          {declined && !pending ? (
+          {paidInApp ? (
+            <p role="status" className="mt-6 rounded-2xl bg-tint-sage px-4 py-3 text-[15px] font-semibold text-ink">
+              Paid. Close this page to go back to the app: your order is there.
+            </p>
+          ) : null}
+
+          {declined && !pending && !paidInApp ? (
             <p role="alert" className="mt-6 rounded-2xl bg-pink-tint px-4 py-3 text-[14px] font-medium text-error">
               The test payment was declined. Nothing was charged. You can try again.
             </p>
@@ -73,7 +86,7 @@ export function MockGateway({
             <button
               type="button"
               onClick={() => respond("approve")}
-              disabled={pending}
+              disabled={pending || paidInApp}
               className="flex h-14 items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-paper transition-colors hover:bg-ink-soft disabled:opacity-70"
             >
               {pending && choice === "approve" ? "Approving…" : `Approve test payment`}
@@ -81,7 +94,7 @@ export function MockGateway({
             <button
               type="button"
               onClick={() => respond("decline")}
-              disabled={pending}
+              disabled={pending || paidInApp}
               className={cn(
                 "flex h-12 items-center justify-center rounded-full border border-line-strong text-[15px] font-semibold text-ink-soft transition-colors hover:border-ink disabled:opacity-70",
               )}

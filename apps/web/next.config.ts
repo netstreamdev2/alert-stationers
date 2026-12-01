@@ -4,6 +4,9 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const adminOrigin = process.env.ADMIN_ORIGIN;
 
 const nextConfig: NextConfig = {
+  // Browser console forwarding writes to .next/dev/logs on every page load, which re-triggered
+  // Turbopack rebuilds and reloaded open pages in a loop. Read browser logs in the browser.
+  logging: { browserToTerminal: false },
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
