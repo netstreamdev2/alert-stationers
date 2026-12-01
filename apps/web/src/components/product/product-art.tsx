@@ -1,4 +1,4 @@
-import type { Product } from "@alert/core";
+import type { PublicProduct } from "@alert/core";
 import Image from "next/image";
 import { cn } from "@/lib/cn";
 import { categoryTile } from "./tile";
@@ -8,7 +8,7 @@ import { categoryTile } from "./tile";
  * shadow. Until a photo exists (seed/images/ → `pnpm images`), it shows a deliberate
  * typographic placeholder instead of a broken image.
  */
-export function ProductArt({ product, sizes }: { product: Product; sizes: string }) {
+export function ProductArt({ product, sizes }: { product: PublicProduct; sizes: string }) {
   if (product.image) {
     return (
       <Image

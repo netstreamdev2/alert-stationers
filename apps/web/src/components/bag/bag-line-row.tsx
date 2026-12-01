@@ -5,7 +5,7 @@ import type { PricedLine } from "@alert/core";
 import { formatRand } from "@alert/core/money";
 import Image from "next/image";
 import Link from "next/link";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { updateBagLine } from "@/app/actions/bag";
 import { MinusIcon, PlusIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
@@ -13,7 +13,12 @@ import { cn } from "@/lib/cn";
 /** One bag line. Every change goes to the server, which re-prices the bag. */
 export function BagLineRow({ line, tintClass }: { line: PricedLine; tintClass: string }) {
   const [pending, startTransition] = useTransition();
-  const setQty = (qty: number) => startTransition(async () => void (await updateBagLine(line.key, qty)));
+  const [note, setNote] = useState<string | null>(null);
+  const setQty = (qty: number) =>
+    startTransition(async () => {
+      const result = await updateBagLine(line.key, qty);
+      setNote(result.ok ? (result.message ?? null) : result.error);
+    });
   const step = "inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-ink/6 disabled:opacity-35";
 
   return (
@@ -36,6 +41,11 @@ export function BagLineRow({ line, tintClass }: { line: PricedLine; tintClass: s
               {line.name}
             </Link>
             {line.optionLabel ? <p className="text-[13px] text-muted">{line.optionLabel}</p> : null}
+            {note ? (
+              <p role="status" className="mt-1 text-[13px] font-semibold text-warning">
+                {note}
+              </p>
+            ) : null}
           </div>
           <p className="shrink-0 text-[16px] font-bold tabular-nums">{formatRand(line.lineTotalCents)}</p>
         </div>

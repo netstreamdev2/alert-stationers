@@ -1,4 +1,4 @@
-import { categories } from "@alert/core";
+import type { PublicCategory } from "@alert/core/public";
 
 export interface NavLink {
   href: string;
@@ -7,11 +7,9 @@ export interface NavLink {
 }
 
 /** One list of aisle links, shared by the header chips, the mobile menu and the footer. */
-export const aisleLinks: NavLink[] = categories.map((c) => ({
-  href: `/shop/${c.slug}`,
-  label: c.name,
-  description: c.blurb,
-}));
+export function aisleLinks(categories: readonly PublicCategory[]): NavLink[] {
+  return categories.map((c) => ({ href: `/shop/${c.slug}`, label: c.name, description: c.blurb }));
+}
 
 export const featureLinks: NavLink[] = [
   { href: "/specials", label: "Specials" },

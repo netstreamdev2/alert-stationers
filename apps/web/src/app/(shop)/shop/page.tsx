@@ -1,15 +1,17 @@
-import { categories, products, productsInCategory } from "@alert/core";
 import type { Metadata } from "next";
 import { AisleGrid } from "@/components/home/aisles";
 import { ProductGrid } from "@/components/product/product-grid";
 import { Breadcrumbs, Label, SectionHeading } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 
 export const metadata: Metadata = {
   title: "Shop everything",
   description: "Stationery for school, office and everything creative, aisle by aisle.",
 };
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const catalogue = await getCatalogue();
+  const { categories, products } = catalogue;
   return (
     <div className="shell pt-4">
       <Breadcrumbs trail={[{ href: "/", label: "Home" }, { label: "Shop" }]} />
@@ -24,10 +26,10 @@ export default function ShopPage() {
         </p>
       </header>
 
-      <AisleGrid className="mt-8" />
+      <AisleGrid catalogue={catalogue} className="mt-8" />
 
       {categories.map((category) => {
-        const inAisle = productsInCategory(category.slug);
+        const inAisle = catalogue.productsInCategory(category.slug);
         return (
           <section key={category.slug} aria-labelledby={`aisle-${category.slug}`} className="reveal mt-16 lg:mt-20">
             <SectionHeading

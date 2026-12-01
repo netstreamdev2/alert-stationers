@@ -1,12 +1,12 @@
-import { formatRand, getProduct, schoolListTotalCents, schoolListUnitCount, type SchoolList } from "@alert/core";
+import { formatRand, schoolListUnitCount, type Catalogue, type SchoolList } from "@alert/core";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons";
 import { LiveLabel } from "@/components/ui";
 import { cssVar } from "@/lib/style";
 
 /** The hero's taped-down checklist card: ticks fill in one by one on load. */
-export function ListPreview({ list }: { list: SchoolList }) {
-  const total = schoolListTotalCents(list);
+export function ListPreview({ list, catalogue }: { list: SchoolList; catalogue: Catalogue }) {
+  const total = catalogue.schoolListTotalCents(list);
   const units = schoolListUnitCount(list);
   const preview = list.items.slice(0, 6);
   const more = list.items.length - preview.length;
@@ -39,7 +39,7 @@ export function ListPreview({ list }: { list: SchoolList }) {
                 <path d="m5 12.5 4.5 4.5L19 7.5" />
               </svg>
             </span>
-            <span className="min-w-0 flex-1 truncate">{getProduct(item.product).name}</span>
+            <span className="min-w-0 flex-1 truncate">{catalogue.findProduct(item.product)?.name ?? "No longer stocked"}</span>
             <span className="tabular-nums text-muted">×{item.qty}</span>
           </li>
         ))}

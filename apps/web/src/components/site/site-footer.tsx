@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { PulseIcon, SchoolListIcon, ShieldCheckIcon } from "@/components/icons";
 import { Logo } from "./logo";
+import { getCatalogue } from "@/lib/catalogue";
 import { aisleLinks, type NavLink } from "./nav-links";
 
 const promises = [
@@ -10,8 +11,8 @@ const promises = [
   { Icon: ShieldCheckIcon, title: "Secure checkout", body: "Card details never touch our servers." },
 ];
 
-const columns: { title: string; links: NavLink[] }[] = [
-  { title: "Shop", links: aisleLinks },
+const columns = (shop: NavLink[]): { title: string; links: NavLink[] }[] => [
+  { title: "Shop", links: shop },
   {
     title: "Help",
     links: [
@@ -37,7 +38,8 @@ async function CopyrightYear() {
   return <>{new Date().getFullYear()}</>;
 }
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const shopLinks = aisleLinks((await getCatalogue()).categories);
   return (
     <footer className="mt-20 border-t border-line bg-surface lg:mt-28">
       <div className="shell">
@@ -59,7 +61,7 @@ export function SiteFooter() {
             <p className="mt-4 max-w-[32ch] text-[14px] text-muted">School, office and art supplies, on the website and in the app.</p>
             <p className="mt-3 text-[13px] text-muted">Proof of concept. Products and prices are demo data.</p>
           </div>
-          {columns.map((column) => (
+          {columns(shopLinks).map((column) => (
             <nav key={column.title} aria-label={column.title}>
               <p className="eyebrow text-muted">{column.title}</p>
               <ul className="mt-4 space-y-2.5">

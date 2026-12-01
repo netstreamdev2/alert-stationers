@@ -1,7 +1,7 @@
-import { formatRand, priceRangeCents, stockState, type Product } from "@alert/core";
+import { formatRand, priceRangeCents, stockState, type PublicProduct } from "@alert/core";
 import { cn } from "@/lib/cn";
 
-export function Price({ product, className }: { product: Product; className?: string }) {
+export function Price({ product, className }: { product: PublicProduct; className?: string }) {
   if (product.special) {
     return (
       <p className={cn("flex flex-wrap items-baseline gap-x-2", className)}>

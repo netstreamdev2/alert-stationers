@@ -1,4 +1,3 @@
-import { priceBag } from "@alert/core";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { HeartIcon, SchoolListIcon, UserIcon } from "@/components/icons";
@@ -7,7 +6,8 @@ import { cn } from "@/lib/cn";
 import { BagLink } from "./bag-link";
 import { Logo } from "./logo";
 import { MobileNav } from "./mobile-nav";
-import { aisleLinks } from "./nav-links";
+import { getCatalogue } from "@/lib/catalogue";
+import { aisleLinks as toAisleLinks } from "./nav-links";
 import { SearchForm } from "./search-form";
 
 function IconLink({
@@ -40,7 +40,7 @@ function IconLink({
 }
 
 async function HeaderBag() {
-  const { count } = priceBag(await readBag());
+  const count = (await readBag()).reduce((sum, line) => sum + line.qty, 0);
   return <BagLink count={count} />;
 }
 
@@ -48,12 +48,13 @@ async function HeaderBag() {
  * Rendered as siblings (not one wrapper) so the main bar can stay sticky for the whole page
  * while the search row and aisle chips scroll away.
  */
-export function SiteHeader() {
+export async function SiteHeader() {
+  const aisleLinks = toAisleLinks((await getCatalogue()).categories);
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/85 backdrop-blur-xl">
         <div className="shell flex h-16 items-center gap-2 lg:h-[76px] lg:gap-8">
-          <MobileNav />
+          <MobileNav aisleLinks={aisleLinks} />
           <Logo preload />
           <SearchForm id="search-desktop" className="hidden max-w-[560px] flex-1 lg:flex" />
           <nav aria-label="Account and bag" className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">

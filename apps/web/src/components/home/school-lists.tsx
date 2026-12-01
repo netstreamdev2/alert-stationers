@@ -1,18 +1,12 @@
-import {
-  formatRand,
-  getProduct,
-  schoolListTotalCents,
-  schoolListUnitCount,
-  schoolLists,
-  type SchoolList,
-} from "@alert/core";
+import { formatRand, schoolListUnitCount, type Catalogue, type SchoolList } from "@alert/core";
 import type { SchoolListsSection as Section } from "@alert/content";
 import Link from "next/link";
 import { CheckIcon } from "@/components/icons";
 import { ArrowCircle, Label } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 
-function SchoolListTile({ list }: { list: SchoolList }) {
-  const total = schoolListTotalCents(list);
+function SchoolListTile({ list, catalogue }: { list: SchoolList; catalogue: Catalogue }) {
+  const total = catalogue.schoolListTotalCents(list);
   const preview = list.items.slice(0, 4);
 
   return (
@@ -33,7 +27,7 @@ function SchoolListTile({ list }: { list: SchoolList }) {
         {preview.map((item) => (
           <li key={item.product} className="flex items-center gap-3 text-[14px]">
             <CheckIcon className="size-4 shrink-0 text-pink" strokeWidth={2.5} />
-            <span className="min-w-0 flex-1 truncate">{getProduct(item.product).name}</span>
+            <span className="min-w-0 flex-1 truncate">{catalogue.findProduct(item.product)?.name ?? "No longer stocked"}</span>
             <span className="tabular-nums text-muted">×{item.qty}</span>
           </li>
         ))}
@@ -53,7 +47,8 @@ function SchoolListTile({ list }: { list: SchoolList }) {
   );
 }
 
-export function SchoolListsSection({ section }: { section: Section }) {
+export async function SchoolListsSection({ section }: { section: Section }) {
+  const catalogue = await getCatalogue();
   const titleId = `${section.id}-title`;
   return (
     <section aria-labelledby={titleId} className="reveal shell mt-16 lg:mt-24">
@@ -83,8 +78,8 @@ export function SchoolListsSection({ section }: { section: Section }) {
             ))}
           </ol>
         </div>
-        {schoolLists.map((list) => (
-          <SchoolListTile key={list.slug} list={list} />
+        {catalogue.schoolLists.map((list) => (
+          <SchoolListTile key={list.slug} list={list} catalogue={catalogue} />
         ))}
       </div>
     </section>

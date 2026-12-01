@@ -1,6 +1,7 @@
-import { DELIVERY_OPTIONS, PAYMENT_OPTIONS, formatRand, products, vatIncludedCents, type Order } from "@alert/core";
+import { DELIVERY_OPTIONS, PAYMENT_OPTIONS, formatRand, vatIncludedCents, type Catalogue, type Order } from "@alert/core";
 import Image from "next/image";
 import Link from "next/link";
+import { getCatalogue } from "@/lib/catalogue";
 import { categoryTile } from "@/components/product/tile";
 import { cn } from "@/lib/cn";
 
@@ -12,17 +13,18 @@ export function dateTimeSA(iso: string): string {
 }
 
 /** The picture for an order line (its option's own photo when it has options). */
-export function lineImage(line: Order["lines"][number]): { src?: string | undefined; tint: string } {
-  const product = products.find((p) => p.slug === line.slug);
+export function lineImage(line: Order["lines"][number], catalogue: Catalogue): { src?: string | undefined; tint: string } {
+  const product = catalogue.findProduct(line.slug);
   const option = line.option ? product?.options?.values.find((o) => o.key === line.option) : undefined;
   return { src: line.option ? option?.image : product?.image, tint: product ? categoryTile[product.category].tint : "bg-tint-sand" };
 }
 
-export function OrderLines({ order }: { order: Order }) {
+export async function OrderLines({ order }: { order: Order }) {
+  const catalogue = await getCatalogue();
   return (
     <ul className="divide-y divide-line">
       {order.lines.map((line) => {
-        const { src, tint } = lineImage(line);
+        const { src, tint } = lineImage(line, catalogue);
         return (
           <li key={`${line.slug}-${line.option ?? ""}`} className="flex items-center gap-4 py-3">
             <Link href={`/product/${line.slug}`} className={cn("relative size-16 shrink-0 overflow-hidden rounded-xl", tint)}>

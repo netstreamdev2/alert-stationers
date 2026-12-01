@@ -26,6 +26,7 @@ export type Database = {
           row_key: string | null
           table_name: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor?: string | null
@@ -58,6 +59,7 @@ export type Database = {
           updated_at: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           cart_id: string
@@ -98,6 +100,7 @@ export type Database = {
           status: Database["public"]["Enums"]["cart_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           holds_expire_at?: string | null
@@ -125,6 +128,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           blurb?: string
@@ -151,6 +155,7 @@ export type Database = {
           published_at: string | null
           published_version: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key: string
@@ -177,15 +182,16 @@ export type Database = {
       }
       content_drafts: {
         Row: {
-          body: Json
+          body: NonNullable<Json>
           document_key: string
           revision: number
           schema_version: number
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
-          body: Json
+          body: NonNullable<Json>
           document_key: string
           revision?: number
           schema_version: number
@@ -193,7 +199,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          body?: Json
+          body?: NonNullable<Json>
           document_key?: string
           revision?: number
           schema_version?: number
@@ -212,7 +218,7 @@ export type Database = {
       }
       content_versions: {
         Row: {
-          body: Json
+          body: NonNullable<Json>
           created_at: string
           created_by: string | null
           document_key: string
@@ -220,8 +226,9 @@ export type Database = {
           schema_version: number
           version: number
         }
+        ComputedFields: never
         Insert: {
-          body: Json
+          body: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           document_key: string
@@ -230,7 +237,7 @@ export type Database = {
           version: number
         }
         Update: {
-          body?: Json
+          body?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           document_key?: string
@@ -260,6 +267,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -297,6 +305,7 @@ export type Database = {
           updated_at: string
           width: number
         }
+        ComputedFields: never
         Insert: {
           alt: string
           created_at?: string
@@ -340,18 +349,20 @@ export type Database = {
           name: string
           online_buffer: number
           option_kind: Database["public"]["Enums"]["option_kind"] | null
+          position: number
           price_cents: number
           slug: string
           special_ends_at: string | null
           special_price_cents: number | null
           special_starts_at: string | null
-          specs: Json
+          specs: NonNullable<Json>
           status: Database["public"]["Enums"]["product_status"]
           subcategory_slug: string
           tags: string[]
           updated_at: string
           weight_grams: number | null
         }
+        ComputedFields: never
         Insert: {
           brand: string
           bulk_min_qty?: number | null
@@ -368,12 +379,13 @@ export type Database = {
           name: string
           online_buffer?: number
           option_kind?: Database["public"]["Enums"]["option_kind"] | null
+          position?: number
           price_cents: number
           slug: string
           special_ends_at?: string | null
           special_price_cents?: number | null
           special_starts_at?: string | null
-          specs?: Json
+          specs?: NonNullable<Json>
           status?: Database["public"]["Enums"]["product_status"]
           subcategory_slug: string
           tags?: string[]
@@ -396,12 +408,13 @@ export type Database = {
           name?: string
           online_buffer?: number
           option_kind?: Database["public"]["Enums"]["option_kind"] | null
+          position?: number
           price_cents?: number
           slug?: string
           special_ends_at?: string | null
           special_price_cents?: number | null
           special_starts_at?: string | null
-          specs?: Json
+          specs?: NonNullable<Json>
           status?: Database["public"]["Enums"]["product_status"]
           subcategory_slug?: string
           tags?: string[]
@@ -418,6 +431,74 @@ export type Database = {
           },
         ]
       }
+      school_list_items: {
+        Row: {
+          list_slug: string
+          position: number
+          qty: number
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          list_slug: string
+          position: number
+          qty: number
+          variant_id: string
+        }
+        Update: {
+          list_slug?: string
+          position?: number
+          qty?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_list_items_list_slug_fkey"
+            columns: ["list_slug"]
+            isOneToOne: false
+            referencedRelation: "school_lists"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "school_list_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_lists: {
+        Row: {
+          active: boolean
+          grade: string
+          is_demo: boolean
+          position: number
+          school: string
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          grade: string
+          is_demo?: boolean
+          position?: number
+          school: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          grade?: string
+          is_demo?: boolean
+          position?: number
+          school?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       shop_settings: {
         Row: {
           bag_hold_minutes: number
@@ -429,6 +510,7 @@ export type Database = {
           max_bag_units_guest: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bag_hold_minutes?: number
           bag_ops_per_minute?: number
@@ -460,6 +542,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -489,6 +572,7 @@ export type Database = {
           qty: number
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           cart_id?: string | null
           created_at?: string
@@ -533,6 +617,7 @@ export type Database = {
           updated_at: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           location_id: string
           on_hand?: number
@@ -574,6 +659,7 @@ export type Database = {
           reference: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           actor?: string | null
           at?: string
@@ -621,6 +707,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category_slug: string
           name: string
@@ -654,6 +741,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           contact_email?: string | null
           is_demo?: boolean
@@ -682,6 +770,7 @@ export type Database = {
           updated_at: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           bin_location?: string | null
           cost_price_cents?: number | null
@@ -733,6 +822,7 @@ export type Database = {
           swatch: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           barcode?: string | null
@@ -778,8 +868,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      bag_get: { Args: never; Returns: Json }
-      bag_refresh: { Args: never; Returns: Json }
+      bag_clear: { Args: Record<PropertyKey, never>; Returns: Json }
+      bag_get: { Args: Record<PropertyKey, never>; Returns: Json }
+      bag_refresh: { Args: Record<PropertyKey, never>; Returns: Json }
       bag_set_line: {
         Args: { p_mode?: string; p_qty: number; p_variant_id: string }
         Returns: Json

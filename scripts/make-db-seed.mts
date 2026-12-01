@@ -15,6 +15,7 @@ import {
   categorySchema,
   productImagesSchema,
   productSchema,
+  schoolListSchema,
   stockMovementSchema,
   supplierSchema,
 } from "../packages/core/src/catalogue/schema.ts";
@@ -26,6 +27,17 @@ const suppliers = supplierSchema.array().parse(read("suppliers.json"));
 const products = productSchema.array().parse(read("products.json"));
 const movements = stockMovementSchema.array().parse(read("stock-movements.json"));
 const images = productImagesSchema.parse(read("product-images.json")).products;
+const schoolLists = schoolListSchema.array().parse(read("school-lists.json"));
+
+/** The exact SKU a school list line means: the option's SKU, or the product's own. */
+function skuFor(slug: string, option?: string): string {
+  const product = products.find((p) => p.slug === slug);
+  if (!product) throw new Error(`School list names an unknown product: ${slug}`);
+  if (!product.options) return product.sku;
+  const value = option ? product.options.values.find((o) => o.key === option) : product.options.values[0];
+  if (!value) throw new Error(`School list names an unknown option: ${slug} / ${option}`);
+  return value.sku;
+}
 
 const data = {
   categories: categories.map((c, i) => ({
@@ -41,7 +53,7 @@ const data = {
     lead_time_days: s.leadTimeDays,
     contact_email: s.contactEmail,
   })),
-  products: products.map((p) => {
+  products: products.map((p, position) => {
     const photos = images[p.slug];
     const optionImage = (key: string) => photos?.options?.[key] ?? null;
     const firstOptionImage = p.options?.values.map((o) => optionImage(o.key)).find(Boolean) ?? null;
@@ -75,6 +87,7 @@ const data = {
           },
         ];
     return {
+      position,
       slug: p.slug,
       name: p.name,
       brand: p.brand,
@@ -98,6 +111,13 @@ const data = {
       variants,
     };
   }),
+  schoolLists: schoolLists.map((l, i) => ({
+    slug: l.slug,
+    school: l.school,
+    grade: l.grade,
+    position: i,
+    items: l.items.map((item, j) => ({ position: j, sku: skuFor(item.product, item.option), qty: item.qty })),
+  })),
   movements: movements.map((m) => ({ sku: m.sku, kind: m.type, qty: m.qty, reference: m.reference, at: m.at })),
 };
 
@@ -133,12 +153,12 @@ on conflict (slug) do update set name = excluded.name, lead_time_days = excluded
 
 insert into public.products (slug, name, brand, category_slug, subcategory_slug, description, specs,
   price_cents, special_price_cents, special_ends_at, bulk_min_qty, bulk_price_cents, option_kind, tags,
-  weight_grams, dimensions_mm, image, gallery, status, is_demo)
+  weight_grams, dimensions_mm, image, gallery, position, status, is_demo)
 select p->>'slug', p->>'name', p->>'brand', p->>'category_slug', p->>'subcategory_slug', p->>'description',
   p->'specs', (p->>'price_cents')::int, (p->>'special_price_cents')::int, (p->>'special_ends_at')::timestamptz,
   (p->>'bulk_min_qty')::int, (p->>'bulk_price_cents')::int, (p->>'option_kind')::public.option_kind,
   array(select jsonb_array_elements_text(p->'tags')), (p->>'weight_grams')::int, p->'dimensions_mm',
-  p->>'image', array(select jsonb_array_elements_text(p->'gallery'))::public.asset_path[], 'active', true
+  p->>'image', array(select jsonb_array_elements_text(p->'gallery'))::public.asset_path[], (p->>'position')::int, 'active', true
 from seed_data, jsonb_array_elements(j->'products') p
 on conflict (slug) do update set name = excluded.name, brand = excluded.brand,
   category_slug = excluded.category_slug, subcategory_slug = excluded.subcategory_slug,
@@ -146,7 +166,8 @@ on conflict (slug) do update set name = excluded.name, brand = excluded.brand,
   special_price_cents = excluded.special_price_cents, special_ends_at = excluded.special_ends_at,
   bulk_min_qty = excluded.bulk_min_qty, bulk_price_cents = excluded.bulk_price_cents,
   option_kind = excluded.option_kind, tags = excluded.tags, weight_grams = excluded.weight_grams,
-  dimensions_mm = excluded.dimensions_mm, image = excluded.image, gallery = excluded.gallery;
+  dimensions_mm = excluded.dimensions_mm, image = excluded.image, gallery = excluded.gallery,
+  position = excluded.position;
 
 insert into public.variants (product_id, sku, barcode, option_key, option_label, swatch, price_cents, image, position)
 select pr.id, v->>'sku', v->>'barcode', v->>'option_key', v->>'option_label', v->>'swatch',
@@ -166,6 +187,19 @@ on conflict (variant_id) do update set cost_price_cents = excluded.cost_price_ce
   supplier_slug = excluded.supplier_slug, bin_location = excluded.bin_location,
   reorder_point = excluded.reorder_point, reorder_qty = excluded.reorder_qty;
 
+insert into public.school_lists (slug, school, grade, position, is_demo)
+select l->>'slug', l->>'school', l->>'grade', (l->>'position')::int, true
+from seed_data, jsonb_array_elements(j->'schoolLists') l
+on conflict (slug) do update set school = excluded.school, grade = excluded.grade, position = excluded.position;
+
+-- A list's lines are replaced wholesale, so re-running matches the seed exactly.
+delete from public.school_list_items
+where list_slug in (select l->>'slug' from seed_data, jsonb_array_elements(j->'schoolLists') l);
+insert into public.school_list_items (list_slug, position, variant_id, qty)
+select l->>'slug', (i->>'position')::int, va.id, (i->>'qty')::int
+from seed_data, jsonb_array_elements(j->'schoolLists') l, jsonb_array_elements(l->'items') i, public.variants va
+where va.sku = i->>'sku';
+
 -- Stock history only goes into an empty demo location: movements are append-only, so
 -- re-running must not double the stock.
 insert into public.stock_movements (variant_id, location_id, kind, qty, reference, at, actor)
@@ -184,5 +218,5 @@ writeFileSync(new URL("../supabase/seed.sql", import.meta.url), sql);
 console.log(
   `supabase/seed.sql: ${data.categories.length} categories, ${data.suppliers.length} suppliers, ` +
     `${data.products.length} products, ${data.products.reduce((n, p) => n + p.variants.length, 0)} variants, ` +
-    `${data.movements.length} movements`,
+    `${data.schoolLists.length} school lists, ${data.movements.length} movements`,
 );

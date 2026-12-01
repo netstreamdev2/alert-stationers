@@ -1,27 +1,29 @@
-import { categories, productsInCategory } from "@alert/core";
+import type { Catalogue } from "@alert/core";
 import type { AislesSection } from "@alert/content";
 import Link from "next/link";
 import { categoryTile } from "@/components/product/tile";
 import { ArrowCircle, SectionHeading } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 import { cn } from "@/lib/cn";
 
-export function Aisles({ section }: { section: AislesSection }) {
+export async function Aisles({ section }: { section: AislesSection }) {
+  const catalogue = await getCatalogue();
   const titleId = `${section.id}-title`;
   return (
     <section aria-labelledby={titleId} className="reveal shell mt-16 lg:mt-24">
       <SectionHeading id={titleId} eyebrow={section.eyebrow} title={section.title} href={section.link.href} linkLabel={section.link.label} />
-      <AisleGrid className="mt-6" />
+      <AisleGrid catalogue={catalogue} className="mt-6" />
     </section>
   );
 }
 
 /** The six aisle tiles, each in its own tint and paper texture. */
-export function AisleGrid({ className }: { className?: string }) {
+export function AisleGrid({ catalogue, className }: { catalogue: Catalogue; className?: string }) {
   return (
     <ul className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-6", className)}>
-        {categories.map((category) => {
+        {catalogue.categories.map((category) => {
           const { tint, pattern } = categoryTile[category.slug];
-          const count = productsInCategory(category.slug).length;
+          const count = catalogue.productsInCategory(category.slug).length;
           return (
             <li key={category.slug}>
               <Link

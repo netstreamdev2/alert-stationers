@@ -46,6 +46,11 @@ export function AddToBagButton({
       flyToBag(scope?.querySelector("[data-fly-source]") ?? null);
       setAdded(true);
       window.setTimeout(() => setAdded(false), 1800);
+      // The database may have held fewer than asked (low stock, per-order limit): say so plainly.
+      if (result.message) {
+        setError(result.message);
+        window.setTimeout(() => setError(null), 4200);
+      }
     });
   }
 

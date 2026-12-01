@@ -1,4 +1,3 @@
-import { categories, categoryShelves, getCategory, isCategorySlug, productsInCategory } from "@alert/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,16 +6,19 @@ import { ProductCard } from "@/components/product/product-card";
 import { ShelfFilter } from "@/components/product/shelf-filter";
 import { categoryTile } from "@/components/product/tile";
 import { ArrowCircle, Breadcrumbs, Label } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 import { cn } from "@/lib/cn";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const { categories } = await getCatalogue();
   return categories.map((category) => ({ category: category.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/shop/[category]">): Promise<Metadata> {
   const { category } = await params;
-  if (!isCategorySlug(category)) return {};
-  const { name, blurb } = getCategory(category);
+  const catalogue = await getCatalogue();
+  if (!catalogue.isCategorySlug(category)) return {};
+  const { name, blurb } = catalogue.getCategory(category);
   return { title: name, description: blurb };
 }
 
@@ -65,13 +67,14 @@ function AisleSkeleton() {
 
 async function Aisle({ params }: { params: PageProps<"/shop/[category]">["params"] }) {
   const { category: slug } = await params;
-  if (!isCategorySlug(slug)) notFound();
+  const catalogue = await getCatalogue();
+  if (!catalogue.isCategorySlug(slug)) notFound();
 
-  const category = getCategory(slug);
-  const shelves = categoryShelves(slug);
-  const count = productsInCategory(slug).length;
+  const category = catalogue.getCategory(slug);
+  const shelves = catalogue.categoryShelves(slug);
+  const count = catalogue.productsInCategory(slug).length;
   const { tint, pattern } = categoryTile[slug];
-  const otherAisles = categories.filter((c) => c.slug !== slug);
+  const otherAisles = catalogue.categories.filter((c) => c.slug !== slug);
 
   return (
     <>

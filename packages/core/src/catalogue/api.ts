@@ -1,16 +1,11 @@
 /**
- * Builds the public catalogue the apps fetch from the storefront API. Server-only:
- * it reads the full catalogue, then sends it through the public schema, which drops
- * every admin-only field.
+ * Builds the public catalogue the apps fetch. The store passes its database catalogue; the
+ * default seed catalogue is for tests only. The public schema drops every admin-only field.
  */
-import { catalogueResponseSchema, type CatalogueResponse } from "./public-schema";
-import { toPublicProduct } from "./public";
-import { categories, products } from "./seed";
+import type { Catalogue } from "./catalogue";
+import type { CatalogueResponse, PublicProduct } from "./public-schema";
+import { seedCatalogue } from "./seed";
 
-export function buildCatalogueResponse(): CatalogueResponse {
-  return catalogueResponseSchema.parse({
-    version: 1,
-    categories,
-    products: products.map(toPublicProduct),
-  });
+export function buildCatalogueResponse(catalogue: Catalogue<PublicProduct> = seedCatalogue): CatalogueResponse {
+  return catalogue.toResponse();
 }

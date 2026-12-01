@@ -1,11 +1,13 @@
-import { formatRand, priceBag } from "@alert/core";
+import { formatRand, formatTimeSA } from "@alert/core";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BagLineRow } from "@/components/bag/bag-line-row";
+import { BagRefresher } from "@/components/bag/bag-refresher";
 import { BagIcon } from "@/components/icons";
 import { categoryTile } from "@/components/product/tile";
 import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
-import { readBag } from "@/lib/bag-store";
+import { readBagState } from "@/lib/bag-store";
+import { getCatalogue } from "@/lib/catalogue";
 
 export const metadata: Metadata = { title: "Your bag" };
 
@@ -31,7 +33,8 @@ function BagSkeleton() {
 }
 
 async function BagContents() {
-  const bag = priceBag(await readBag());
+  const [state, catalogue] = await Promise.all([readBagState(), getCatalogue()]);
+  const bag = catalogue.priceBag(state.lines, { held: true });
 
   if (bag.lines.length === 0) {
     return (
@@ -60,6 +63,13 @@ async function BagContents() {
         <h1 id="bag-title" className="type-display mt-3 text-[2.5rem] font-extrabold leading-none">
           {bag.count} {bag.count === 1 ? "item" : "items"}
         </h1>
+        {state.holdsExpireAt ? (
+          <p className="mt-3 text-[15px] text-ink-soft">
+            We&rsquo;re holding these for you until <span className="font-semibold tabular-nums">{formatTimeSA(state.holdsExpireAt)}</span>, so
+            nobody else can buy them first.
+          </p>
+        ) : null}
+        <BagRefresher />
         <ul className="mt-6 divide-y divide-line border-y border-line">
           {bag.lines.map((line) => (
             <BagLineRow key={line.key} line={line} tintClass={categoryTile[line.category].tint} />

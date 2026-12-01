@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { ChevronRightIcon, CloseIcon, MenuIcon } from "@/components/icons";
-import { accountLinks, aisleLinks, featureLinks } from "./nav-links";
+import { accountLinks, featureLinks, type NavLink } from "./nav-links";
 
 /**
  * Mobile menu as a native modal <dialog>: focus trapping, Escape to close and an
  * inert background come from the browser, so they can't break.
  */
-export function MobileNav() {
+export function MobileNav({ aisleLinks }: { aisleLinks: NavLink[] }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const close = () => dialogRef.current?.close();
 

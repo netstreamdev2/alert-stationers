@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronRightIcon } from "@/components/icons";
 import { dateTimeSA, lineImage } from "@/components/orders/order-details";
+import { getCatalogue } from "@/lib/catalogue";
 import { OrderStatusText } from "@/components/orders/order-status-text";
 import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -27,7 +28,7 @@ export default function OrdersPage() {
 }
 
 async function OrderList() {
-  const orders = await readOrders();
+  const [orders, catalogue] = await Promise.all([readOrders(), getCatalogue()]);
   if (orders.length === 0) {
     return (
       <div className="mt-10 rounded-card border border-line bg-surface p-10 text-center">
@@ -47,7 +48,7 @@ async function OrderList() {
           <Link href={`/orders/${order.id}`} className="group flex items-center gap-5 rounded-card border border-line bg-surface p-5 transition-shadow hover:shadow-lift">
             <div className="flex -space-x-3">
               {order.lines.slice(0, 3).map((line) => {
-                const { src, tint } = lineImage(line);
+                const { src, tint } = lineImage(line, catalogue);
                 return (
                   <span key={`${line.slug}-${line.option ?? ""}`} className={cn("relative size-14 overflow-hidden rounded-xl ring-2 ring-surface", tint)}>
                     {src ? <Image src={src} alt="" fill sizes="56px" className="object-contain p-1" /> : null}

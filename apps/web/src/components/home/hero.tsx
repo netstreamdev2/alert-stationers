@@ -1,16 +1,17 @@
-import { findProduct, findSchoolList, formatRand, percentOff } from "@alert/core";
+import { formatRand, percentOff, type Catalogue } from "@alert/core";
 import type { HeroSection } from "@alert/content";
 import Link from "next/link";
 import { Fragment } from "react";
 import { ArrowRightIcon, ClockIcon } from "@/components/icons";
 import { Countdown } from "@/components/product/countdown";
 import { ArrowCircle, ButtonLink, Label, LiveLabel } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 import { cssVar } from "@/lib/style";
 import { ListPreview } from "./list-preview";
 
 /** A countdown deal card. Shows nothing if the product is gone or no longer on a timed special. */
-function DealCard({ label, product: slug }: HeroSection["deal"]) {
-  const planner = findProduct(slug);
+function DealCard({ label, product: slug, catalogue }: HeroSection["deal"] & { catalogue: Catalogue }) {
+  const planner = catalogue.findProduct(slug);
   const special = planner?.special;
   if (!planner || !special?.endsAt) return null;
   const discount = percentOff(planner.priceCents, special.priceCents);
@@ -52,8 +53,9 @@ function LiveStock({ title, body }: HeroSection["liveStock"]) {
   );
 }
 
-export function Hero({ section }: { section: HeroSection }) {
-  const list = findSchoolList(section.schoolList);
+export async function Hero({ section }: { section: HeroSection }) {
+  const catalogue = await getCatalogue();
+  const list = catalogue.findSchoolList(section.schoolList);
   const titleId = `${section.id}-title`;
   // Each line rises a beat after the one before it.
   const delay = (index: number) => cssVar("--delay", `${80 * (index + 1)}ms`);
@@ -111,14 +113,14 @@ export function Hero({ section }: { section: HeroSection }) {
 
             {list ? (
               <div className="flex items-end justify-center md:items-center">
-                <ListPreview list={list} />
+                <ListPreview list={list} catalogue={catalogue} />
               </div>
             ) : null}
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-1 xl:grid-rows-2">
-          <DealCard {...section.deal} />
+          <DealCard {...section.deal} catalogue={catalogue} />
           <LiveStock {...section.liveStock} />
         </div>
       </div>

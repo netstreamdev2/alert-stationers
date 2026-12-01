@@ -1,10 +1,10 @@
-import { priceBag } from "@alert/core";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { Breadcrumbs, Label } from "@/components/ui";
 import { readBag } from "@/lib/bag-store";
+import { getCatalogue } from "@/lib/catalogue";
 
 export const metadata: Metadata = { title: "Checkout" };
 
@@ -26,7 +26,8 @@ export default function CheckoutPage() {
 }
 
 async function CheckoutContents() {
-  const bag = priceBag(await readBag());
+  const [lines, catalogue] = await Promise.all([readBag(), getCatalogue()]);
+  const bag = catalogue.priceBag(lines, { held: true });
   if (bag.lines.length === 0) redirect("/bag");
   return <CheckoutForm lines={bag.lines} subtotalCents={bag.subtotalCents} />;
 }

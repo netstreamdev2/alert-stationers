@@ -6,13 +6,17 @@ import {
   deliveryFeeCents,
   fieldErrors,
   priceBag,
-  type BagLine,
   type Order,
+  type PricedBag,
 } from "@alert/core";
+import { bagSnapshotSchema } from "@alert/db/bag";
 import { refresh } from "next/cache";
 import { randomInt } from "node:crypto";
-import { readBag, writeBag } from "@/lib/bag-store";
+import { fromSnapshot } from "@/lib/bag-store";
+import { getCatalogue } from "@/lib/catalogue";
+import { hasSession, shopperDb } from "@/lib/shopper";
 import { readOrder, readOrders, writeOrder } from "@/lib/order-store";
+import { clearBagNow, refreshBag } from "./bag";
 
 export type CheckoutResult = { ok: true; order: Order } | { ok: false; error: string; fields?: Record<string, string> };
 
@@ -20,11 +24,10 @@ export type CheckoutResult = { ok: true; order: Order } | { ok: false; error: st
  * Creates an order awaiting payment. The server prices every line from the catalogue;
  * the client only says what was chosen and where it's going.
  */
-async function createOrder(details: unknown, lines: BagLine[], channel: Order["channel"]): Promise<CheckoutResult> {
+async function createOrder(details: unknown, bag: PricedBag, channel: Order["channel"]): Promise<CheckoutResult> {
   const parsed = checkoutSchema.safeParse(details);
   if (!parsed.success) return { ok: false, error: "Please check the highlighted details.", fields: fieldErrors(parsed.error) };
 
-  const bag = priceBag(lines);
   if (bag.lines.length === 0) return { ok: false, error: "Your bag is empty, or everything in it has sold out." };
 
   const { method, payment, contact, address } = parsed.data;
@@ -54,16 +57,32 @@ async function createOrder(details: unknown, lines: BagLine[], channel: Order["c
   return { ok: true, order };
 }
 
-/** Website checkout: uses the bag in this browser. */
+/**
+ * Website checkout: re-confirms every hold in the shopper's database bag first. If anything
+ * changed (a lapsed hold whose stock sold), nothing is ordered and the shopper reviews the bag.
+ */
 export async function startCheckout(details: unknown): Promise<CheckoutResult> {
-  return createOrder(details, await readBag(), "web");
+  const checked = await refreshBag();
+  if (checked.messages.length > 0) {
+    return { ok: false, error: `Your bag changed before checkout. ${checked.messages.join(" ")} Please check your bag, then try again.` };
+  }
+  const db = await shopperDb();
+  if (!(await hasSession(db))) return { ok: false, error: "Your bag is empty." };
+  const { data, error } = await db.rpc("bag_get");
+  const snapshot = bagSnapshotSchema.safeParse(data);
+  if (error || !snapshot.success) return { ok: false, error: "We couldn't read your bag. Please try again." };
+  const state = fromSnapshot(snapshot.data);
+  if (!state.allHeld) return { ok: false, error: "Some items in your bag are no longer held. Please check your bag, then try again." };
+  const catalogue = await getCatalogue();
+  return createOrder(details, catalogue.priceBag(state.lines, { held: true }), "web");
 }
 
 /** App preview checkout: the preview's demo bag comes with the request. */
 export async function startAppCheckout(input: unknown): Promise<CheckoutResult> {
   const parsed = appCheckoutSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please check the highlighted details.", fields: fieldErrors(parsed.error) };
-  return createOrder(parsed.data.details, parsed.data.lines, "app");
+  // The in-browser app preview is a prototype on demo data, priced by the seed catalogue.
+  return createOrder(parsed.data.details, priceBag(parsed.data.lines), "app");
 }
 
 /**
@@ -87,7 +106,7 @@ export async function completePayment(id: unknown, outcome: unknown): Promise<Ch
     updated = { ...order, failedAt: now };
   }
   await writeOrder(updated);
-  if (outcome === "approve" && order.channel === "web") await writeBag([]);
+  if (outcome === "approve" && order.channel === "web") await clearBagNow();
   refresh();
   return { ok: true, order: updated };
 }

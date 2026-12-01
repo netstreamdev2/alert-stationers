@@ -1,11 +1,11 @@
-import { findProducts } from "@alert/core";
 import type { ProductsSection } from "@alert/content";
 import { ProductCard } from "@/components/product/product-card";
 import { SectionHeading } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 
 /** A shelf of products staff picked. Products that no longer exist are skipped; an empty shelf shows nothing. */
-export function ProductSection({ section }: { section: ProductsSection }) {
-  const products = findProducts(section.products);
+export async function ProductSection({ section }: { section: ProductsSection }) {
+  const products = (await getCatalogue()).findProducts(section.products);
   if (products.length === 0) return null;
   const titleId = `${section.id}-title`;
   return (

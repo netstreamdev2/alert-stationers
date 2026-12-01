@@ -19,7 +19,11 @@ const count = z.number().int().nonnegative();
  */
 export const imagePathSchema = z.string().regex(/^\/[a-z0-9][a-z0-9/_.-]*\.(?:webp|png|jpg|svg)$/i, "root-relative image path");
 
+/** A SKU's database id: what the bag functions take. Not secret. */
+const variantId = z.uuid().optional();
+
 export const publicOptionSchema = z.object({
+  variantId,
   key: z.string().min(1).max(40),
   label: z.string().min(1).max(80),
   stock: count,
@@ -29,6 +33,8 @@ export const publicOptionSchema = z.object({
 });
 
 export const publicProductSchema = z.object({
+  /** For products without options: the product's single SKU. */
+  variantId,
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),
   name: z.string().min(1).max(160),
   brand: z.string().min(1).max(80),

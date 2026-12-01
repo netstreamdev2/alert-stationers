@@ -1,4 +1,3 @@
-import { getCategory, products, toPublicProduct } from "@alert/core";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -6,21 +5,23 @@ import { ProductDetail } from "@/components/product/product-detail";
 import { ProductGrid } from "@/components/product/product-grid";
 import { categoryTile } from "@/components/product/tile";
 import { Breadcrumbs, SectionHeading } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const { products } = await getCatalogue();
   return products.map((product) => ({ slug: product.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const product = products.find((p) => p.slug === slug);
+  const product = (await getCatalogue()).findProduct(slug);
   if (!product) return {};
   return { title: product.name, description: product.description };
 }
 
 /*
  * Same pattern as the aisle pages: an instant shell, the URL param read inside Suspense,
- * and all 120 products prerendered at build. Unknown slugs show the branded not-found
+ * and every product prerendered at build. Unknown slugs show the branded not-found
  * page (status 200 until proxy.ts adds hard 404s; see shop/[category]/page.tsx).
  */
 export default function ProductPage({ params }: PageProps<"/product/[slug]">) {
@@ -52,10 +53,12 @@ function ProductSkeleton() {
 
 async function ProductView({ params }: { params: PageProps<"/product/[slug]">["params"] }) {
   const { slug } = await params;
-  const product = products.find((p) => p.slug === slug);
+  const catalogue = await getCatalogue();
+  const product = catalogue.findProduct(slug);
   if (!product) notFound();
 
-  const category = getCategory(product.category);
+  const { products } = catalogue;
+  const category = catalogue.getCategory(product.category);
   const shelf = category.subcategories.find((s) => s.slug === product.subcategory);
   const { tint, pattern } = categoryTile[product.category];
   const sameShelf = products.filter((p) => p.subcategory === product.subcategory && p.slug !== product.slug);
@@ -74,7 +77,7 @@ async function ProductView({ params }: { params: PageProps<"/product/[slug]">["p
       />
 
       <div className="mt-6">
-        <ProductDetail product={toPublicProduct(product)} tintClass={tint} patternClass={pattern}>
+        <ProductDetail product={product} tintClass={tint} patternClass={pattern}>
           <div className="mt-10 border-t border-line pt-8">
             <h2 className="type-display text-[1.375rem] font-extrabold">About this product</h2>
             <p className="mt-3 text-[16px] leading-relaxed text-ink-soft">{product.description}</p>

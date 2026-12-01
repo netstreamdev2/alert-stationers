@@ -1,4 +1,4 @@
-import { percentOff, stockState, totalStock, type Product } from "@alert/core";
+import { percentOff, stockState, totalStock, type PublicProduct } from "@alert/core";
 import Link from "next/link";
 import { AddToBagButton } from "@/components/bag/add-to-bag-button";
 import { ClockIcon, PlusIcon } from "@/components/icons";
@@ -11,7 +11,7 @@ import { categoryTile } from "./tile";
 
 const CARD_SIZES = "(min-width: 1024px) 300px, 50vw";
 
-function Swatches({ product }: { product: Product }) {
+function Swatches({ product }: { product: PublicProduct }) {
   if (product.options?.kind !== "colour") return null;
   const values = product.options.values;
   return (
@@ -37,7 +37,7 @@ function Swatches({ product }: { product: Product }) {
  * The "+" sits in a notch cut into the tile's top-right corner (the ring in the page
  * colour makes the cut). Products with options go to their page to choose one first.
  */
-function QuickAdd({ product }: { product: Product }) {
+function QuickAdd({ product }: { product: PublicProduct }) {
   if (stockState(product) === "out") return null;
   if (product.options) {
     return (
@@ -53,7 +53,7 @@ function QuickAdd({ product }: { product: Product }) {
   return <AddToBagButton variant="quick" slug={product.slug} name={product.name} />;
 }
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product }: { product: PublicProduct }) {
   const state = stockState(product);
   const units = totalStock(product);
   const discount = product.special ? percentOff(product.priceCents, product.special.priceCents) : 0;

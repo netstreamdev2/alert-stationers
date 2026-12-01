@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatRand, percentOff } from "../src/money";
-import { countdownParts, formatDateTimeSA, formatShortDateSA } from "../src/time";
+import { countdownParts, formatDateTimeSA, formatShortDateSA, formatTimeSA } from "../src/time";
 
 describe("formatRand", () => {
   it("formats cents as rand with SA grouping", () => {
@@ -33,6 +33,7 @@ describe("time", () => {
     // Date and time together, in SA time, across midnight UTC.
     expect(formatDateTimeSA("2026-12-01T07:42:00.000Z")).toBe("1 Dec, 09:42");
     expect(formatDateTimeSA("2026-12-31T22:05:00.000Z")).toBe("1 Jan, 00:05");
+    expect(formatTimeSA("2026-12-01T07:42:00.000Z")).toBe("09:42");
   });
 
   it("splits a countdown and ends at zero", () => {

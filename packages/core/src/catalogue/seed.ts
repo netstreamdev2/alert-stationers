@@ -10,6 +10,7 @@ import productImagesJson from "../../../../seed/data/product-images.json";
 import productsJson from "../../../../seed/data/products.json";
 import schoolListsJson from "../../../../seed/data/school-lists.json";
 import suppliersJson from "../../../../seed/data/suppliers.json";
+import { Catalogue } from "./catalogue";
 import { categorySchema, productImagesSchema, productSchema, schoolListSchema, supplierSchema, type Product } from "./schema";
 
 const productImages = productImagesSchema.parse(productImagesJson).products;
@@ -38,3 +39,6 @@ export const categories = z.array(categorySchema).parse(categoriesJson);
 export const products = z.array(productSchema).parse(productsJson).map(withImages);
 export const schoolLists = z.array(schoolListSchema).parse(schoolListsJson);
 export const suppliers = z.array(supplierSchema).parse(suppliersJson);
+
+/** The seed as a Catalogue: for tests, the demo admin and the /app prototype. Never the live store. */
+export const seedCatalogue = new Catalogue({ categories, products, schoolLists });

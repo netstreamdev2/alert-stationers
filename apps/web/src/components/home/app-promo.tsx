@@ -1,13 +1,15 @@
-import { findProduct, findSchoolList, formatRand, schoolListTotalCents, schoolListUnitCount } from "@alert/core";
+import { formatRand, schoolListUnitCount } from "@alert/core";
 import type { AppPromoSection } from "@alert/content";
 import { ArrowRightIcon, CheckIcon } from "@/components/icons";
 import { ButtonLink, Label } from "@/components/ui";
+import { getCatalogue } from "@/lib/catalogue";
 import { ScanDemo } from "./scan-demo";
 
-export function AppPromo({ section }: { section: AppPromoSection }) {
-  const list = findSchoolList(section.schoolList);
+export async function AppPromo({ section }: { section: AppPromoSection }) {
+  const catalogue = await getCatalogue();
+  const list = catalogue.findSchoolList(section.schoolList);
   const rows = list?.items.flatMap((item) => {
-    const product = findProduct(item.product);
+    const product = catalogue.findProduct(item.product);
     return product ? [{ name: product.name, qty: item.qty }] : [];
   });
   const titleId = `${section.id}-title`;
@@ -56,7 +58,7 @@ export function AppPromo({ section }: { section: AppPromoSection }) {
               school={list.school}
               grade={list.grade}
               rows={rows}
-              totalLabel={formatRand(schoolListTotalCents(list))}
+              totalLabel={formatRand(catalogue.schoolListTotalCents(list))}
               units={schoolListUnitCount(list)}
             />
           ) : null}
