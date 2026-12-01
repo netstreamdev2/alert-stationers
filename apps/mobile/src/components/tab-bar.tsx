@@ -6,6 +6,8 @@ import Animated, { useAnimatedStyle, useReducedMotion, withSpring, withTiming } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { alpha, control, icon, motion, radius, space, useColors, useShadow } from "@/theme";
 import { BagIcon, GridIcon, HomeIcon, ScanIcon, UserIcon, type IconProps } from "./icons";
+import { useBagCount } from "@/lib/bag";
+import { CountBubble } from "./count-bubble";
 import { Press } from "./press";
 
 const TABS: Record<string, { label: string; Icon: ComponentType<IconProps> }> = {
@@ -36,6 +38,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const shadow = useShadow();
+  const bagCount = useBagCount();
 
   const item = (routeName: string) => {
     const index = state.routes.findIndex((r) => r.name === routeName);
@@ -47,7 +50,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
       <Press
         key={route.key}
         accessibilityRole="tab"
-        accessibilityLabel={tab.label}
+        accessibilityLabel={routeName === "bag" && bagCount > 0 ? `Bag, ${bagCount} ${bagCount === 1 ? "item" : "items"}` : tab.label}
         accessibilityState={{ selected: focused }}
         scaleTo={0.88}
         style={styles.item}
@@ -56,7 +59,10 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           if (!focused && !event.defaultPrevented) navigateToTab(route.key);
         }}
       >
-        <tab.Icon color={focused ? c.paper : alpha(c.paper, 0.5)} size={icon.lg} />
+        <View>
+          <tab.Icon color={focused ? c.paper : alpha(c.paper, 0.5)} size={icon.lg} />
+          {routeName === "bag" ? <CountBubble count={bagCount} style={[styles.tabCount, { borderColor: c.contrast }]} /> : null}
+        </View>
         <Indicator active={focused} />
       </Press>
     );
@@ -93,6 +99,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-around",
     paddingHorizontal: space[2],
   },
+  // Up and out from the icon's corner, so the bag outline stays readable.
+  tabCount: { top: -space[2], right: -space[3] },
   item: { width: control.button, height: control.button, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   indicator: { position: "absolute", bottom: space[1] + space.half, height: 3, borderRadius: radius.pill },
   fab: {

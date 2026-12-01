@@ -11,10 +11,17 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useBagSync } from "@/lib/bag";
 import { QueryProvider } from "@/lib/query";
 import { useColors, useIsDark } from "@/theme";
 
 void SplashScreen.preventAutoHideAsync();
+
+/** Keeps the bag live: a change made anywhere (another device, the website) shows here. */
+function BagSync() {
+  useBagSync();
+  return null;
+}
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
@@ -45,6 +52,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.paper }}>
       <QueryProvider>
+        <BagSync />
         <ThemeProvider value={theme}>
           <StatusBar style={dark ? "light" : "dark"} />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.paper }, animation: "default" }}>

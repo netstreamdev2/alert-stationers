@@ -6,6 +6,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ADD_BAR_SPACE, AddBar } from "@/components/add-bar";
 import { BackButton, BagButton, ErrorState, Label, LoadingState, ScreenHeader } from "@/components/chrome";
 import { CheckIcon, PulseIcon } from "@/components/icons";
 import { Countdown } from "@/components/paper";
@@ -98,7 +99,7 @@ export default function ProductScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space[10] }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + ADD_BAR_SPACE + space[6] }} showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { backgroundColor: tintOf(c, product), paddingTop: insets.top }]}>
           <Animated.View key={image ?? optionKey ?? "none"} entering={reduceMotion ? undefined : FadeIn.duration(motion.duration.base)} style={styles.heroImage}>
             <ProductImage product={product} src={image} inset={0.06} />
@@ -170,6 +171,8 @@ export default function ProductScreen() {
           ) : null}
         </View>
       </ScrollView>
+
+      <AddBar product={product} optionKey={optionKey} stock={stock} unitCents={unit} />
 
       <View style={[styles.topBar, { top: insets.top + space[1] }]} pointerEvents="box-none">
         <BackButton frosted />

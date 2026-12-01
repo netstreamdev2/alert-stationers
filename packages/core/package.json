@@ -11,7 +11,8 @@
     "./time": "./src/time.ts",
     "./pricing": "./src/catalogue/pricing.ts",
     "./public": "./src/catalogue/public-schema.ts",
-    "./orders": "./src/orders.ts"
+    "./orders": "./src/orders.ts",
+    "./catalogue": "./src/catalogue/catalogue.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

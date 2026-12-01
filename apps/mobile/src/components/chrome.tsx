@@ -4,8 +4,10 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/lib/api";
+import { useBagCount } from "@/lib/bag";
 import { alpha, control, icon, radius, space, tracking, useColors } from "@/theme";
 import { ArrowLeftIcon, BagIcon } from "./icons";
+import { CountBubble } from "./count-bubble";
 import { Press } from "./press";
 import { Text } from "./text";
 
@@ -39,9 +41,11 @@ export function BackButton({ frosted }: { frosted?: boolean }) {
 
 export function BagButton({ frosted }: { frosted?: boolean }) {
   const c = useColors();
+  const count = useBagCount();
   return (
-    <RoundButton label="Bag" frosted={frosted} onPress={() => router.navigate("/bag")}>
+    <RoundButton label={count > 0 ? `Bag, ${count} ${count === 1 ? "item" : "items"}` : "Bag, empty"} frosted={frosted} onPress={() => router.navigate("/bag")}>
       <BagIcon color={c.ink} size={icon.md} />
+      <CountBubble count={count} />
     </RoundButton>
   );
 }

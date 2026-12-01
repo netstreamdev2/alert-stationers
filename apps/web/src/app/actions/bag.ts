@@ -1,7 +1,7 @@
 "use server";
 
 import { bagLineSchema, lineKey, MAX_LINE_QTY, type Catalogue } from "@alert/core";
-import { bagSnapshotSchema, type BagNotice, type BagSnapshot } from "@alert/db/bag";
+import { bagSnapshotSchema, describeNotice, describeRefreshNotice, type BagSnapshot } from "@alert/db/bag";
 import { refresh } from "next/cache";
 import { readBag } from "@/lib/bag-store";
 import { getCatalogue } from "@/lib/catalogue";
@@ -38,31 +38,6 @@ function structuralProblem(catalogue: Catalogue, slug: string, option?: string):
   return null;
 }
 
-/** What the shopper should hear when the database gave them less than they asked for. */
-function explain(notice: BagNotice, before: number): { ok: boolean; text: string } {
-  const added = notice.qty - before;
-  switch (notice.reason) {
-    case "ok":
-      return { ok: true, text: "" };
-    case "low_stock":
-      return added > 0
-        ? { ok: true, text: `Only ${notice.qty} left, so that's how many are in your bag.` }
-        : { ok: false, text: `You already have the last ${notice.qty}.` };
-    case "out_of_stock":
-      return { ok: false, text: "Sold out, sorry: someone got there first." };
-    case "item_limit":
-      return added > 0
-        ? { ok: true, text: `You can have up to ${notice.qty} of these per order.` }
-        : { ok: false, text: `${notice.qty} is the most you can have of this per order.` };
-    case "bag_limit":
-      return { ok: added > 0, text: "Your bag is full. Check out, or take something out to add more." };
-    case "bag_full":
-      return { ok: false, text: "Your bag has as many different items as it can hold." };
-    case "unavailable":
-      return { ok: false, text: "That item is no longer sold." };
-  }
-}
-
 /**
  * Adds to the bag. The client only says what and how many; the database decides how many can
  * be held (stock, limits) and holds them for the shopper.
@@ -83,7 +58,7 @@ export async function addToBag(input: unknown): Promise<BagActionResult> {
 
   const notice = bag.notices.find((n) => n.variantId === variantId);
   if (!notice) return { ok: true, count: count(bag) };
-  const { ok, text } = explain(notice, notice.requested - qty);
+  const { ok, text } = describeNotice(notice, notice.requested - qty);
   return ok ? { ok: true, count: count(bag), ...(text ? { message: text } : {}) } : { ok: false, error: text };
 }
 
@@ -101,7 +76,7 @@ export async function updateBagLine(key: unknown, qty: unknown): Promise<BagActi
   if (typeof bag === "string") return { ok: false, error: bag };
   refresh();
   const notice = bag.notices.find((n) => n.variantId === variantId);
-  const text = notice && (qty as number) > 0 ? explain(notice, line.qty).text : "";
+  const text = notice && (qty as number) > 0 ? describeNotice(notice, line.qty).text : "";
   return { ok: true, count: count(bag), ...(text ? { message: text } : {}) };
 }
 
@@ -124,10 +99,7 @@ export async function refreshBag(): Promise<RefreshResult> {
       ...(p.options?.values.flatMap((o) => (o.variantId ? [[o.variantId, `${p.name} (${o.label})`] as const] : [])) ?? []),
     ]),
   );
-  const messages = bag.notices.map((n) => {
-    const name = names.get(n.variantId) ?? "An item";
-    return n.qty === 0 ? `${name} sold out while you were away, so we took it out.` : `Only ${n.qty} of ${name} left, so we've updated your bag.`;
-  });
+  const messages = bag.notices.map((n) => describeRefreshNotice(n, names.get(n.variantId) ?? "An item"));
   // The holds were renewed either way, so the page shows the new expiry.
   refresh();
   return { changed: messages.length > 0, messages };
