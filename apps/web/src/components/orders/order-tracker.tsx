@@ -25,7 +25,7 @@ function timeSA(iso: string): string {
 }
 
 /** Live order timeline: moves on its own (demo speed) and when staff advance the order. */
-export function OrderTracker({ order }: { order: Pick<Order, "method" | "paidAt" | "failedAt" | "cancelledAt" | "advances" | "placedAt"> }) {
+export function OrderTracker({ order }: { order: Pick<Order, "method" | "paidAt" | "failedAt" | "cancelledAt" | "advances" | "placedAt" | "status" | "history"> }) {
   const now = useNow();
   // Before the clock starts (server render), show the order as it was when placed.
   const progress = orderProgress(order, now || Date.parse(order.paidAt ?? order.placedAt));
@@ -66,10 +66,10 @@ export function OrderTracker({ order }: { order: Pick<Order, "method" | "paidAt"
         </ol>
       ) : null}
 
-      {moving ? (
-        <p className="mt-6 text-[12px] text-muted">
-          Demo: tracking moves on by itself every {DEMO_STEP_MS / 60000} minutes until staff updates come with the orders admin.
-        </p>
+      {moving && order.status === undefined ? (
+        <p className="mt-6 text-[12px] text-muted">Demo: tracking moves on by itself every {DEMO_STEP_MS / 60000} minutes.</p>
+      ) : moving ? (
+        <p className="mt-6 text-[12px] text-muted">The store updates this as your order moves. You don&rsquo;t need to refresh.</p>
       ) : null}
     </div>
   );

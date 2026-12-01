@@ -76,3 +76,28 @@ describe("checkout validation", () => {
     }
   });
 });
+
+describe("real orders track their recorded status, not the demo timer", () => {
+  const base = { method: "courier" as const, paidAt: "2026-12-01T08:00:00.000Z", advances: [] };
+
+  it("shows exactly the steps staff recorded", () => {
+    const p = orderProgress(
+      { ...base, status: "shipped", history: [{ status: "packed", at: "2026-12-01T09:00:00.000Z" }, { status: "shipped", at: "2026-12-01T10:00:00.000Z" }] },
+      Date.parse("2026-12-09T00:00:00.000Z"),
+    );
+    expect(p.status).toBe("shipped");
+    expect(p.steps.filter((s) => s.done).map((s) => s.status)).toEqual(["paid", "packed", "shipped"]);
+    expect(p.steps[2]?.at).toBe("2026-12-01T10:00:00.000Z");
+    expect(p.final).toBe(false);
+  });
+
+  it("never moves on by itself, however long it waits", () => {
+    const p = orderProgress({ ...base, status: "paid", history: [] }, Date.parse("2027-06-01T00:00:00.000Z"));
+    expect(p.status).toBe("paid");
+  });
+
+  it("is final once collected", () => {
+    const p = orderProgress({ ...base, method: "collect", status: "collected", history: [] }, Date.parse("2026-12-01T12:00:00.000Z"));
+    expect(p.final).toBe(true);
+  });
+});

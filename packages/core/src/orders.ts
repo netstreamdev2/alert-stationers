@@ -84,7 +84,24 @@ export interface Order {
   cancelledAt?: string;
   /** Times staff moved the order forward by hand (admin). */
   advances: string[];
+  /**
+   * Real orders (from the database) carry their fulfilment status and its history. When present,
+   * tracking follows them exactly; without them (demo orders) it advances on the demo timer.
+   */
+  status?: string;
+  history?: { status: string; at: string }[];
 }
+
+/** Database status → the tracking step shoppers see. */
+const DB_STEP: Record<string, OrderStatus> = {
+  paid: "paid",
+  packed: "packed",
+  shipped: "shipped",
+  out_for_delivery: "out-for-delivery",
+  delivered: "delivered",
+  ready: "ready",
+  collected: "collected",
+};
 
 export type OrderStatus =
   | "awaiting-payment"
@@ -137,14 +154,29 @@ export interface OrderProgress {
  * Where an order is at `nowMs`. After payment, each step arrives DEMO_STEP_MS after
  * the last; every staff "advance" jumps one step ahead.
  */
-export function orderProgress(order: Pick<Order, "method" | "paidAt" | "failedAt" | "cancelledAt" | "advances">, nowMs: number): OrderProgress {
-  const keys = order.method === "courier" ? COURIER_STEPS : COLLECT_STEPS;
+export function orderProgress(
+  order: Pick<Order, "method" | "paidAt" | "failedAt" | "cancelledAt" | "advances" | "status" | "history">,
+  nowMs: number,
+): OrderProgress {
+  const keys: readonly OrderStatus[] = order.method === "courier" ? COURIER_STEPS : COLLECT_STEPS;
   const make = (reached: number, times: (string | null)[]): TimelineStep[] =>
     keys.map((status, i) => ({ status, label: STATUS_LABELS[status], at: times[i] ?? null, done: i < reached, current: i === reached - 1 }));
 
   if (order.cancelledAt) return { status: "cancelled", steps: make(0, []), final: true };
   if (!order.paidAt) {
     return { status: order.failedAt ? "payment-failed" : "awaiting-payment", steps: make(0, []), final: false };
+  }
+
+  // A real order: exactly the steps staff have recorded, with the time each happened.
+  if (order.status !== undefined) {
+    const step = DB_STEP[order.status] ?? "paid";
+    const reached = Math.max(1, keys.indexOf(step) + 1);
+    const times = keys.map((key, i) => {
+      if (i >= reached) return null;
+      if (i === 0) return order.paidAt ?? null;
+      return order.history?.filter((h) => DB_STEP[h.status] === key).map((h) => h.at).sort().at(-1) ?? null;
+    });
+    return { status: keys[reached - 1] ?? "paid", steps: make(reached, times), final: reached === keys.length };
   }
 
   const paid = Date.parse(order.paidAt);

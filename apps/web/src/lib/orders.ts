@@ -7,7 +7,7 @@ import { shopperDb, type ShopperDb } from "./shopper";
 import { serviceDb } from "./supabase-service";
 
 const SELECT =
-  "id, number, channel, status, fulfilment, payment_method, contact, address, subtotal_cents, delivery_cents, total_cents, paid_at, created_at, order_lines(position, product_slug, option_key, option_label, name, qty, unit_price_cents), order_events(kind, at)";
+  "id, number, channel, status, fulfilment, payment_method, contact, address, subtotal_cents, delivery_cents, total_cents, paid_at, created_at, order_lines(position, product_slug, option_key, option_label, name, qty, unit_price_cents), order_events(kind, at, status)";
 
 type Row = {
   id: string;
@@ -24,7 +24,7 @@ type Row = {
   paid_at: string | null;
   created_at: string;
   order_lines: { position: number; product_slug: string; option_key: string | null; option_label: string | null; name: string; qty: number; unit_price_cents: number }[];
-  order_events: { kind: string; at: string }[];
+  order_events: { kind: string; at: string; status: string | null }[];
 };
 
 export interface ShopperOrder extends Order {
@@ -68,8 +68,10 @@ function toOrder(row: Row): ShopperOrder {
     ...(row.paid_at ? { paidAt: new Date(row.paid_at).toISOString() } : {}),
     ...(failedAt ? { failedAt: new Date(failedAt).toISOString() } : {}),
     ...(closedAt ? { cancelledAt: new Date(closedAt).toISOString() } : {}),
-    // Tracking steps after payment are still demo-paced; staff updates come with the orders admin.
     advances: [],
+    // Real orders track exactly what staff record.
+    status: row.status,
+    history: row.order_events.filter((e) => e.kind === "status" && e.status).map((e) => ({ status: e.status as string, at: new Date(e.at).toISOString() })),
   };
 }
 

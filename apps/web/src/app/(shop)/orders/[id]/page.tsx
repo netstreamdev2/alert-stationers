@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { OrderFacts, OrderLines, OrderTotals } from "@/components/orders/order-details";
+import { OrderAutoRefresh } from "@/components/orders/order-auto-refresh";
 import { OrderTracker } from "@/components/orders/order-tracker";
 import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
 import { redirect } from "next/navigation";
@@ -30,6 +31,7 @@ async function OrderView({ params }: { params: PageProps<"/orders/[id]">["params
 
   return (
     <>
+      <OrderAutoRefresh active={!order.cancelledAt && !["delivered", "collected"].includes(order.status ?? "")} />
       <Breadcrumbs trail={[{ href: "/", label: "Home" }, { href: "/account/orders", label: "Orders" }, { label: order.id }]} />
       <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
         <section aria-label="Tracking">

@@ -31,9 +31,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           <span className="px-3 py-2 text-[14px] text-contrast-muted/70" title="Coming next">
             Stock <span className="text-[11px] uppercase tracking-wider">· soon</span>
           </span>
-          <span className="px-3 py-2 text-[14px] text-contrast-muted/70" title="Coming next">
-            Orders <span className="text-[11px] uppercase tracking-wider">· soon</span>
-          </span>
+          {staff.role === "owner" || staff.role === "order_handler" ? <NavLink href="/orders">Orders</NavLink> : null}
         </nav>
         <div className="mt-auto hidden border-t border-on-contrast/15 pt-4 lg:block">
           <p className="truncate text-[14px] font-semibold">{staff.displayName}</p>

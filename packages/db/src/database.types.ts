@@ -1152,6 +1152,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      order_advance: {
+        Args: {
+          p_expected: Database["public"]["Enums"]["order_status"]
+          p_note?: string
+          p_order: string
+        }
+        Returns: Database["public"]["Enums"]["order_status"]
+      }
+      order_cancel_unpaid: {
+        Args: { p_order: string; p_reason: string }
+        Returns: Database["public"]["Enums"]["order_status"]
+      }
       order_create: {
         Args: {
           p_address: Json
@@ -1201,6 +1213,10 @@ export type Database = {
         | "completed"
         | "cancelled"
         | "expired"
+        | "packed"
+        | "shipped"
+        | "delivered"
+        | "collected"
       product_status: "draft" | "active" | "archived"
       staff_role: "owner" | "content_editor" | "stock_manager" | "order_handler"
     }
@@ -1354,6 +1370,10 @@ export const Constants = {
         "completed",
         "cancelled",
         "expired",
+        "packed",
+        "shipped",
+        "delivered",
+        "collected",
       ],
       product_status: ["draft", "active", "archived"],
       staff_role: ["owner", "content_editor", "stock_manager", "order_handler"],

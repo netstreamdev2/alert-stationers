@@ -106,9 +106,11 @@ export default function OrderScreen() {
                 </View>
               </View>
             ))}
-            <Text size="caption" color="muted">
-              Demo: tracking moves on by itself every 2 minutes until staff updates come with the orders admin.
-            </Text>
+            {!progress.final ? (
+              <Text size="caption" color="muted">
+                The store updates this as your order moves. It changes here by itself.
+              </Text>
+            ) : null}
           </View>
         ) : null}
 

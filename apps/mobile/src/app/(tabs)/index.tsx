@@ -16,9 +16,7 @@ import { useTabBarClearance } from "@/components/tab-bar";
 import { TileGrid } from "@/components/tile-grid";
 import { Text } from "@/components/text";
 import { imageUrl } from "@/lib/api";
-import { useAccount } from "@/lib/account";
 import { useCatalogue, type Catalogue } from "@/lib/catalogue";
-import { displayName, useProfile } from "@/lib/profile";
 import { displayPrice, photoOf, shortName, stockOf } from "@/lib/product";
 import { categoryTint, control, font, icon, radius, space, tracking, useColors, useShadow } from "@/theme";
 
@@ -26,27 +24,19 @@ const unique = (list: PublicProduct[]) => list.filter((p, i) => list.findIndex((
 
 function Header() {
   const c = useColors();
-  const { account } = useAccount();
-  const profile = useProfile();
-  const name = account ? displayName(profile.data?.fullName, account.email) : null;
   return (
     <View style={styles.headerInner}>
       <View style={styles.rowBetween}>
-        <View style={styles.row}>
-          <Image source={require("@/assets/brand/logo-badge.svg")} style={styles.logo} accessibilityLabel="Alert Stationers" accessible />
-          {name ? (
-            <Press accessibilityLabel={`Your account, ${name}`} onPress={() => router.navigate("/account")} scaleTo={0.97}>
-              <Text size="title" weight="extrabold" display numberOfLines={1} style={styles.name}>
-                {name}
-              </Text>
-            </Press>
-          ) : (
-            <Press accessibilityLabel="Sign in" onPress={() => router.push("/sign-in?next=/account")} scaleTo={0.97}>
-              <Text size="label" weight="bold" color="pink">
-                Sign in
-              </Text>
-            </Press>
-          )}
+        <View style={styles.row} accessible accessibilityRole="header" accessibilityLabel="Alert Stationers">
+          <Image source={require("@/assets/brand/logo-badge.svg")} style={styles.logo} />
+          <View>
+            <Text size="title" color="pink" uppercase numberOfLines={1} style={styles.wordmark}>
+              Alert
+            </Text>
+            <Text size="title" uppercase numberOfLines={1} style={styles.wordmark}>
+              Stationers
+            </Text>
+          </View>
         </View>
         <View style={styles.headerActions}>
           <RoundButton label="Wishlist" onPress={() => router.push("/wishlist")}>
@@ -341,7 +331,8 @@ const styles = StyleSheet.create({
   col3: { gap: space[3] },
   soft: { opacity: 0.85 },
 
-  name: { maxWidth: 170 },
+  // The wordmark beside the badge: bold italic caps, from the brand reference.
+  wordmark: { fontFamily: font.extraboldItalic },
   headerOverlay: { position: "absolute", top: 0, left: 0, right: 0 },
   headerActions: { flexDirection: "row", gap: space[2] },
   headerInner: { paddingHorizontal: space[5], paddingBottom: space[3] },
