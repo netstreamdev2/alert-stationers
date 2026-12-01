@@ -12,7 +12,7 @@ import {
   type PaymentMethod,
 } from "@alert/core/orders";
 import { useEffect, useState, useTransition } from "react";
-import { completePayment, getMyOrder, listMyOrders, startAppCheckout } from "@/app/actions/checkout";
+import { completeAppPayment, getMyOrder, listMyOrders, startAppCheckout } from "@/app/actions/demo-orders";
 import { DEMO_DETAILS } from "@/components/checkout/checkout-form";
 import { ChevronRightIcon, ShieldCheckIcon } from "@/components/icons";
 import { OrderStatusText } from "@/components/orders/order-status-text";
@@ -89,7 +89,7 @@ export function SimCheckout() {
   function pay(outcome: "approve" | "decline") {
     if (!order) return;
     startTransition(async () => {
-      const result = await completePayment(order.id, outcome);
+      const result = await completeAppPayment(order.id, outcome);
       if (result.ok && outcome === "approve") {
         sim.clearBag();
         sim.toast("Payment approved");

@@ -4,7 +4,7 @@ import { formatRand } from "@alert/core/money";
 import { PAYMENT_OPTIONS, type PaymentMethod } from "@alert/core/orders";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { completePayment } from "@/app/actions/checkout";
+import { payWithTestGateway } from "@/app/actions/checkout";
 import { ShieldCheckIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 
@@ -31,7 +31,7 @@ export function MockGateway({
   function respond(outcome: "approve" | "decline") {
     setChoice(outcome);
     startTransition(async () => {
-      const result = await completePayment(id, outcome);
+      const result = await payWithTestGateway(id, outcome);
       if (result.ok && outcome === "approve") router.push(`/orders/${id}?paid=1`);
       else setDeclined(true);
     });

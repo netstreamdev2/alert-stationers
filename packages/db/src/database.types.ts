@@ -332,6 +332,203 @@ export type Database = {
         }
         Relationships: []
       }
+      order_events: {
+        Row: {
+          actor: string | null
+          at: string
+          id: number
+          kind: string
+          note: string | null
+          order_id: string
+          status: Database["public"]["Enums"]["order_status"] | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          at?: string
+          id?: never
+          kind: string
+          note?: string | null
+          order_id: string
+          status?: Database["public"]["Enums"]["order_status"] | null
+        }
+        Update: {
+          actor?: string | null
+          at?: string
+          id?: never
+          kind?: string
+          note?: string | null
+          order_id?: string
+          status?: Database["public"]["Enums"]["order_status"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_lines: {
+        Row: {
+          line_total_cents: number
+          name: string
+          option_key: string | null
+          option_label: string | null
+          order_id: string
+          position: number
+          product_slug: string
+          qty: number
+          short_qty: number
+          sku: string
+          unit_price_cents: number
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          line_total_cents: number
+          name: string
+          option_key?: string | null
+          option_label?: string | null
+          order_id: string
+          position: number
+          product_slug: string
+          qty: number
+          short_qty?: number
+          sku: string
+          unit_price_cents: number
+          variant_id: string
+        }
+        Update: {
+          line_total_cents?: number
+          name?: string
+          option_key?: string | null
+          option_label?: string | null
+          order_id?: string
+          position?: number
+          product_slug?: string
+          qty?: number
+          short_qty?: number
+          sku?: string
+          unit_price_cents?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_lines_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_lines_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          address: Json | null
+          channel: string
+          contact: NonNullable<Json>
+          created_at: string
+          delivery_cents: number
+          fulfilment: string
+          id: string
+          number: string
+          paid_at: string | null
+          payment_expires_at: string
+          payment_method: string
+          status: Database["public"]["Enums"]["order_status"]
+          subtotal_cents: number
+          total_cents: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: Json | null
+          channel: string
+          contact: NonNullable<Json>
+          created_at?: string
+          delivery_cents: number
+          fulfilment: string
+          id?: string
+          number?: string
+          paid_at?: string | null
+          payment_expires_at: string
+          payment_method: string
+          status?: Database["public"]["Enums"]["order_status"]
+          subtotal_cents: number
+          total_cents: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: Json | null
+          channel?: string
+          contact?: NonNullable<Json>
+          created_at?: string
+          delivery_cents?: number
+          fulfilment?: string
+          id?: string
+          number?: string
+          paid_at?: string | null
+          payment_expires_at?: string
+          payment_method?: string
+          status?: Database["public"]["Enums"]["order_status"]
+          subtotal_cents?: number
+          total_cents?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount_cents: number
+          id: string
+          order_id: string
+          outcome: string
+          provider: string
+          provider_ref: string
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          id?: string
+          order_id: string
+          outcome: string
+          provider: string
+          provider_ref: string
+          received_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          id?: string
+          order_id?: string
+          outcome?: string
+          provider?: string
+          provider_ref?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           brand: string
@@ -430,6 +627,37 @@ export type Database = {
             referencedColumns: ["category_slug", "slug"]
           },
         ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          full_name: string | null
+          marketing_consent: boolean
+          marketing_consent_at: string | null
+          phone: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          full_name?: string | null
+          marketing_consent?: boolean
+          marketing_consent_at?: string | null
+          phone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string | null
+          marketing_consent?: boolean
+          marketing_consent_at?: string | null
+          phone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       school_list_items: {
         Row: {
@@ -569,6 +797,7 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["hold_kind"]
           location_id: string
+          order_id: string | null
           qty: number
           variant_id: string
         }
@@ -580,6 +809,7 @@ export type Database = {
           id?: string
           kind: Database["public"]["Enums"]["hold_kind"]
           location_id: string
+          order_id?: string | null
           qty: number
           variant_id: string
         }
@@ -590,6 +820,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["hold_kind"]
           location_id?: string
+          order_id?: string | null
           qty?: number
           variant_id?: string
         }
@@ -599,6 +830,13 @@ export type Database = {
             columns: ["cart_id"]
             isOneToOne: false
             referencedRelation: "carts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_holds_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
           {
@@ -870,6 +1108,8 @@ export type Database = {
     Functions: {
       bag_clear: { Args: Record<PropertyKey, never>; Returns: Json }
       bag_get: { Args: Record<PropertyKey, never>; Returns: Json }
+      bag_handoff_claim: { Args: { p_token: string }; Returns: Json }
+      bag_handoff_create: { Args: Record<PropertyKey, never>; Returns: string }
       bag_refresh: { Args: Record<PropertyKey, never>; Returns: Json }
       bag_set_line: {
         Args: { p_mode?: string; p_qty: number; p_variant_id: string }
@@ -908,6 +1148,30 @@ export type Database = {
           variant_id: string
         }[]
       }
+      order_create: {
+        Args: {
+          p_address: Json
+          p_channel: string
+          p_contact: Json
+          p_delivery_cents: number
+          p_fulfilment: string
+          p_lines: Json
+          p_payment: string
+          p_payment_minutes?: number
+          p_user: string
+        }
+        Returns: Json
+      }
+      order_record_payment: {
+        Args: {
+          p_amount_cents: number
+          p_order: string
+          p_outcome: string
+          p_provider: string
+          p_provider_ref: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       cart_status: "active" | "converted" | "abandoned"
@@ -924,6 +1188,15 @@ export type Database = {
         | "transfer_in"
         | "transfer_out"
       option_kind: "colour" | "pack"
+      order_status:
+        | "awaiting_payment"
+        | "paid"
+        | "packing"
+        | "ready"
+        | "out_for_delivery"
+        | "completed"
+        | "cancelled"
+        | "expired"
       product_status: "draft" | "active" | "archived"
       staff_role: "owner" | "content_editor" | "stock_manager" | "order_handler"
     }
@@ -1068,6 +1341,16 @@ export const Constants = {
         "transfer_out",
       ],
       option_kind: ["colour", "pack"],
+      order_status: [
+        "awaiting_payment",
+        "paid",
+        "packing",
+        "ready",
+        "out_for_delivery",
+        "completed",
+        "cancelled",
+        "expired",
+      ],
       product_status: ["draft", "active", "archived"],
       staff_role: ["owner", "content_editor", "stock_manager", "order_handler"],
     },

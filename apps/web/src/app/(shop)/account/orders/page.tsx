@@ -9,7 +9,9 @@ import { getCatalogue } from "@/lib/catalogue";
 import { OrderStatusText } from "@/components/orders/order-status-text";
 import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { readOrders } from "@/lib/order-store";
+import { redirect } from "next/navigation";
+import { currentAccount } from "@/lib/account";
+import { readOrders } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Your orders", robots: { index: false, follow: false } };
 
@@ -28,6 +30,7 @@ export default function OrdersPage() {
 }
 
 async function OrderList() {
+  if (!(await currentAccount())) redirect("/sign-in?next=/account/orders");
   const [orders, catalogue] = await Promise.all([readOrders(), getCatalogue()]);
   if (orders.length === 0) {
     return (

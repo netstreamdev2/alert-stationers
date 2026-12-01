@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { OrderFacts, OrderLines, OrderTotals } from "@/components/orders/order-details";
 import { OrderTracker } from "@/components/orders/order-tracker";
 import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
-import { readOrder } from "@/lib/order-store";
+import { redirect } from "next/navigation";
+import { currentAccount } from "@/lib/account";
+import { readOrder } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -20,6 +22,7 @@ export default function OrderPage({ params }: PageProps<"/orders/[id]">) {
 
 async function OrderView({ params }: { params: PageProps<"/orders/[id]">["params"] }) {
   const { id } = await params;
+  if (!(await currentAccount())) redirect(`/sign-in?next=/orders/${encodeURIComponent(id)}`);
   const order = await readOrder(id);
   if (!order) notFound();
 

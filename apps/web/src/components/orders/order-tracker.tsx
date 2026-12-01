@@ -68,7 +68,7 @@ export function OrderTracker({ order }: { order: Pick<Order, "method" | "paidAt"
 
       {moving ? (
         <p className="mt-6 text-[12px] text-muted">
-          Demo: tracking moves on by itself every {DEMO_STEP_MS / 60000} minutes, or staff can move it on from the admin.
+          Demo: tracking moves on by itself every {DEMO_STEP_MS / 60000} minutes until staff updates come with the orders admin.
         </p>
       ) : null}
     </div>

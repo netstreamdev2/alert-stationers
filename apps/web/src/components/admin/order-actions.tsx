@@ -2,7 +2,7 @@
 
 import { orderProgress, type Order, type OrderStatus } from "@alert/core/orders";
 import { useState, useTransition } from "react";
-import { advanceOrder, cancelOrder } from "@/app/actions/checkout";
+import { advanceOrder, cancelOrder } from "@/app/actions/demo-orders";
 import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/use-now";
 

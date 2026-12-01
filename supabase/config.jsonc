@@ -290,6 +290,14 @@
         "magic_link": {
           "subject": "Your Alert Stationers sign-in code",
           "content_path": "./supabase/templates/sign-in-code.html"
+        },
+        "confirmation": {
+          "subject": "Your Alert Stationers sign-in code",
+          "content_path": "./supabase/templates/sign-in-code.html"
+        },
+        "email_change": {
+          "subject": "Your Alert Stationers sign-in code",
+          "content_path": "./supabase/templates/sign-in-code.html"
         }
       },
 

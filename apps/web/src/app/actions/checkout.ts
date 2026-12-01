@@ -1,144 +1,117 @@
 "use server";
 
-import {
-  appCheckoutSchema,
-  checkoutSchema,
-  deliveryFeeCents,
-  fieldErrors,
-  priceBag,
-  type Order,
-  type PricedBag,
-} from "@alert/core";
+import { randomUUID } from "node:crypto";
+import { checkoutSchema, deliveryFeeCents, fieldErrors, lineKey, type Order } from "@alert/core";
 import { bagSnapshotSchema } from "@alert/db/bag";
 import { refresh } from "next/cache";
-import { randomInt } from "node:crypto";
-import { fromSnapshot } from "@/lib/bag-store";
+import { currentAccount } from "@/lib/account";
 import { getCatalogue } from "@/lib/catalogue";
-import { hasSession, shopperDb } from "@/lib/shopper";
-import { readOrder, readOrders, writeOrder } from "@/lib/order-store";
-import { clearBagNow, refreshBag } from "./bag";
+import { readOrder } from "@/lib/orders";
+import { activeProvider, recordPayment } from "@/lib/payments";
+import { shopperDb } from "@/lib/shopper";
+import { serviceDb } from "@/lib/supabase-service";
+import { refreshBag } from "./bag";
 
-export type CheckoutResult = { ok: true; order: Order } | { ok: false; error: string; fields?: Record<string, string> };
+export type CheckoutResult =
+  | { ok: true; order: Order }
+  | { ok: false; error: string; fields?: Record<string, string>; signIn?: boolean };
+
+const SIGN_IN: CheckoutResult = { ok: false, error: "Sign in to check out, so you can track your order.", signIn: true };
 
 /**
- * Creates an order awaiting payment. The server prices every line from the catalogue;
- * the client only says what was chosen and where it's going.
+ * Website checkout. Needs a signed-in account. Re-confirms every hold first; if anything changed
+ * (a lapsed hold whose stock sold), nothing is ordered and the shopper reviews the bag. The server
+ * prices every line from the database catalogue; the client only says how and where to deliver.
  */
-async function createOrder(details: unknown, bag: PricedBag, channel: Order["channel"]): Promise<CheckoutResult> {
+export async function startCheckout(details: unknown): Promise<CheckoutResult> {
+  const account = await currentAccount();
+  if (!account) return SIGN_IN;
+
   const parsed = checkoutSchema.safeParse(details);
   if (!parsed.success) return { ok: false, error: "Please check the highlighted details.", fields: fieldErrors(parsed.error) };
 
-  if (bag.lines.length === 0) return { ok: false, error: "Your bag is empty, or everything in it has sold out." };
-
-  const { method, payment, contact, address } = parsed.data;
-  const deliveryCents = deliveryFeeCents(method, bag.subtotalCents);
-  const order: Order = {
-    id: `AS-${randomInt(100000, 1000000)}`,
-    channel,
-    placedAt: new Date().toISOString(),
-    method,
-    payment,
-    contact: { name: contact.name, phone: contact.phone, ...(contact.email ? { email: contact.email } : {}) },
-    ...(method === "courier" && address ? { address } : {}),
-    lines: bag.lines.map((l) => ({
-      slug: l.slug,
-      ...(l.option ? { option: l.option } : {}),
-      ...(l.optionLabel ? { optionLabel: l.optionLabel } : {}),
-      name: l.name,
-      qty: l.qty,
-      unitPriceCents: l.unitPriceCents,
-    })),
-    subtotalCents: bag.subtotalCents,
-    deliveryCents,
-    totalCents: bag.subtotalCents + deliveryCents,
-    advances: [],
-  };
-  await writeOrder(order);
-  return { ok: true, order };
-}
-
-/**
- * Website checkout: re-confirms every hold in the shopper's database bag first. If anything
- * changed (a lapsed hold whose stock sold), nothing is ordered and the shopper reviews the bag.
- */
-export async function startCheckout(details: unknown): Promise<CheckoutResult> {
   const checked = await refreshBag();
   if (checked.messages.length > 0) {
     return { ok: false, error: `Your bag changed before checkout. ${checked.messages.join(" ")} Please check your bag, then try again.` };
   }
+
   const db = await shopperDb();
-  if (!(await hasSession(db))) return { ok: false, error: "Your bag is empty." };
   const { data, error } = await db.rpc("bag_get");
   const snapshot = bagSnapshotSchema.safeParse(data);
   if (error || !snapshot.success) return { ok: false, error: "We couldn't read your bag. Please try again." };
-  const state = fromSnapshot(snapshot.data);
-  if (!state.allHeld) return { ok: false, error: "Some items in your bag are no longer held. Please check your bag, then try again." };
-  const catalogue = await getCatalogue();
-  return createOrder(details, catalogue.priceBag(state.lines, { held: true }), "web");
-}
+  const bag = snapshot.data;
+  if (bag.lines.length === 0) return { ok: false, error: "Your bag is empty." };
+  if (!bag.lines.every((l) => l.held)) return { ok: false, error: "Some items in your bag are no longer held. Please check your bag, then try again." };
 
-/** App preview checkout: the preview's demo bag comes with the request. */
-export async function startAppCheckout(input: unknown): Promise<CheckoutResult> {
-  const parsed = appCheckoutSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Please check the highlighted details.", fields: fieldErrors(parsed.error) };
-  // The in-browser app preview is a prototype on demo data, priced by the seed catalogue.
-  return createOrder(parsed.data.details, priceBag(parsed.data.lines), "app");
+  const catalogue = await getCatalogue();
+  const priced = catalogue.priceBag(
+    bag.lines.map((l) => ({ slug: l.productSlug, ...(l.option ? { option: l.option } : {}), qty: l.qty })),
+    { held: true },
+  );
+  const byKey = new Map(priced.lines.map((l) => [l.key, l]));
+  const lines = bag.lines.map((l) => {
+    const p = byKey.get(lineKey(l.productSlug, l.option ?? undefined));
+    return p
+      ? {
+          variant_id: l.variantId,
+          qty: l.qty,
+          unit_price_cents: p.unitPriceCents,
+          sku: l.sku,
+          product_slug: l.productSlug,
+          option_key: l.option,
+          name: p.name,
+          option_label: p.optionLabel ?? null,
+        }
+      : null;
+  });
+  if (lines.some((l) => l === null)) return { ok: false, error: "Something in your bag is no longer sold. Please check your bag." };
+
+  const { method, payment, contact, address } = parsed.data;
+  const { data: created, error: createError } = await serviceDb().rpc("order_create", {
+    p_user: account.id,
+    p_channel: "web",
+    p_fulfilment: method,
+    p_payment: payment,
+    p_contact: { name: contact.name, phone: contact.phone, email: contact.email || account.email },
+    p_address: method === "courier" && address ? address : null,
+    p_lines: lines,
+    p_delivery_cents: deliveryFeeCents(method, priced.subtotalCents),
+  });
+  if (createError) {
+    return createError.code === "PT409"
+      ? { ok: false, error: "Your bag changed. Please check it, then try again." }
+      : { ok: false, error: "We couldn't place your order. Nothing was charged. Please try again." };
+  }
+
+  refresh();
+  const order = await readOrder((created as { number: string }).number);
+  return order ? { ok: true, order } : { ok: false, error: "Your order was placed, but we couldn't show it. See your orders." };
 }
 
 /**
- * The mock payment gateway's answer. In production this is the provider's verified
- * server-to-server notification (PayFast ITN / Yoco webhook), never the browser.
+ * The test gateway's answer, while no real provider is connected (PAYMENT_PROVIDER=mock, never in
+ * production). It goes through the same recordPayment path a verified PayFast or Yoco notification
+ * will use, and only for the signed-in shopper's own order.
  */
-export async function completePayment(id: unknown, outcome: unknown): Promise<CheckoutResult> {
-  if (typeof id !== "string" || (outcome !== "approve" && outcome !== "decline")) return { ok: false, error: "Something went wrong." };
-  const order = await readOrder(id);
+export async function payWithTestGateway(number: unknown, outcome: unknown): Promise<CheckoutResult> {
+  if (activeProvider() !== "mock") return { ok: false, error: "Payments aren't connected yet." };
+  if (typeof number !== "string" || (outcome !== "approve" && outcome !== "decline")) return { ok: false, error: "Something went wrong." };
+  if (!(await currentAccount())) return SIGN_IN;
+
+  const order = await readOrder(number);
   if (!order) return { ok: false, error: "We couldn't find that order." };
   if (order.paidAt) return { ok: true, order };
+  if (order.cancelledAt) return { ok: false, error: "This order's payment window has closed. Your bag is still on the website." };
 
-  const now = new Date().toISOString();
-  let updated: Order;
-  if (outcome === "approve") {
-    // A retry after a decline clears the decline.
-    const { failedAt, ...rest } = order;
-    void failedAt;
-    updated = { ...rest, paidAt: now };
-  } else {
-    updated = { ...order, failedAt: now };
-  }
-  await writeOrder(updated);
-  if (outcome === "approve" && order.channel === "web") await clearBagNow();
+  const result = await recordPayment({
+    orderId: order.dbId,
+    provider: "mock",
+    providerRef: randomUUID(),
+    amountCents: order.totalCents,
+    outcome: outcome === "approve" ? "paid" : "failed",
+  });
+  if ("error" in result) return { ok: false, error: "We couldn't record that payment. Please try again." };
   refresh();
-  return { ok: true, order: updated };
-}
-
-/** Staff: move an order one step forward (admin). */
-export async function advanceOrder(id: unknown): Promise<CheckoutResult> {
-  if (typeof id !== "string") return { ok: false, error: "Something went wrong." };
-  const order = await readOrder(id);
-  if (!order) return { ok: false, error: "We couldn't find that order." };
-  if (!order.paidAt || order.cancelledAt) return { ok: false, error: "Only paid orders can move forward." };
-  const updated = { ...order, advances: [...order.advances, new Date().toISOString()].slice(-10) };
-  await writeOrder(updated);
-  refresh();
-  return { ok: true, order: updated };
-}
-
-/** Staff: cancel an order (admin). */
-export async function cancelOrder(id: unknown): Promise<CheckoutResult> {
-  if (typeof id !== "string") return { ok: false, error: "Something went wrong." };
-  const order = await readOrder(id);
-  if (!order) return { ok: false, error: "We couldn't find that order." };
-  const updated = { ...order, cancelledAt: new Date().toISOString() };
-  await writeOrder(updated);
-  refresh();
-  return { ok: true, order: updated };
-}
-
-/** For the app preview's order list and tracking screen. */
-export async function listMyOrders(): Promise<Order[]> {
-  return readOrders();
-}
-
-export async function getMyOrder(id: unknown): Promise<Order | null> {
-  return typeof id === "string" ? readOrder(id) : null;
+  const updated = await readOrder(number);
+  return updated ? { ok: true, order: updated } : { ok: false, error: "We couldn't find that order." };
 }

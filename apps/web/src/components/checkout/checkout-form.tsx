@@ -49,6 +49,10 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
         router.push(`/checkout/pay/${result.order.id}`);
         return;
       }
+      if (result.signIn) {
+        router.push("/sign-in?next=/checkout");
+        return;
+      }
       setErrors(result.fields ?? {});
       setFormError(result.error);
     });

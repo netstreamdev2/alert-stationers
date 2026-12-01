@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { Breadcrumbs, Label } from "@/components/ui";
+import { currentAccount } from "@/lib/account";
 import { readBag } from "@/lib/bag-store";
 import { getCatalogue } from "@/lib/catalogue";
 
@@ -26,6 +27,8 @@ export default function CheckoutPage() {
 }
 
 async function CheckoutContents() {
+  // Checkout needs an account, so every order can be tracked and returned. The bag comes along.
+  if (!(await currentAccount())) redirect("/sign-in?next=/checkout");
   const [lines, catalogue] = await Promise.all([readBag(), getCatalogue()]);
   const bag = catalogue.priceBag(lines, { held: true });
   if (bag.lines.length === 0) redirect("/bag");
