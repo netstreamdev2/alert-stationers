@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ADD_BAR_SPACE, AddBar } from "@/components/add-bar";
+import { GlassScreen } from "@/components/glass";
 import { BackButton, BagButton, ErrorState, Label, LoadingState, ScreenHeader } from "@/components/chrome";
 import { CheckIcon, PulseIcon } from "@/components/icons";
 import { Countdown } from "@/components/paper";
@@ -98,7 +99,17 @@ export default function ProductScreen() {
   const availability = stockLabel(stock);
 
   return (
-    <View style={styles.screen}>
+    <GlassScreen
+      overlay={
+        <>
+          <AddBar product={product} optionKey={optionKey} stock={stock} unitCents={unit} />
+          <View style={[styles.topBar, { top: insets.top + space[1] }]} pointerEvents="box-none">
+            <BackButton frosted />
+            <BagButton frosted />
+          </View>
+        </>
+      }
+    >
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + ADD_BAR_SPACE + space[6] }} showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { backgroundColor: tintOf(c, product), paddingTop: insets.top }]}>
           <Animated.View key={image ?? optionKey ?? "none"} entering={reduceMotion ? undefined : FadeIn.duration(motion.duration.base)} style={styles.heroImage}>
@@ -171,14 +182,7 @@ export default function ProductScreen() {
           ) : null}
         </View>
       </ScrollView>
-
-      <AddBar product={product} optionKey={optionKey} stock={stock} unitCents={unit} />
-
-      <View style={[styles.topBar, { top: insets.top + space[1] }]} pointerEvents="box-none">
-        <BackButton frosted />
-        <BagButton frosted />
-      </View>
-    </View>
+    </GlassScreen>
   );
 }
 

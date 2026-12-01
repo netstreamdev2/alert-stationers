@@ -5,9 +5,10 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/lib/api";
 import { useBagCount } from "@/lib/bag";
-import { alpha, control, icon, radius, space, tracking, useColors } from "@/theme";
+import { control, icon, radius, space, tracking, useColors } from "@/theme";
 import { ArrowLeftIcon, BagIcon } from "./icons";
 import { CountBubble } from "./count-bubble";
+import { Glass } from "./glass";
 import { Press } from "./press";
 import { Text } from "./text";
 
@@ -18,13 +19,9 @@ export function RoundButton({ label, onPress, children, frosted }: { label: stri
       accessibilityLabel={label}
       onPress={onPress}
       scaleTo={0.9}
-      style={[
-        styles.round,
-        frosted
-          ? { backgroundColor: alpha(c.surface, 0.78) }
-          : { backgroundColor: c.surface, borderColor: c.line, borderWidth: StyleSheet.hairlineWidth },
-      ]}
+      style={[styles.round, frosted ? null : { backgroundColor: c.surface, borderColor: c.line, borderWidth: StyleSheet.hairlineWidth }]}
     >
+      {frosted ? <Glass interactive style={[StyleSheet.absoluteFill, styles.roundGlass]} /> : null}
       {children}
     </Press>
   );
@@ -128,6 +125,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
 
 const styles = StyleSheet.create({
   round: { width: control.round, height: control.round, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  roundGlass: { borderRadius: radius.pill },
   header: { flexDirection: "row", alignItems: "center", gap: space[2], paddingHorizontal: space[5], paddingBottom: space[3] },
   headerSide: { width: control.round },
   headerRight: { alignItems: "flex-end" },

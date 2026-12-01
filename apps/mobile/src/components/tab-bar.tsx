@@ -8,6 +8,7 @@ import { alpha, control, icon, motion, radius, space, useColors, useShadow } fro
 import { BagIcon, GridIcon, HomeIcon, ScanIcon, UserIcon, type IconProps } from "./icons";
 import { useBagCount } from "@/lib/bag";
 import { CountBubble } from "./count-bubble";
+import { Glass } from "./glass";
 import { Press } from "./press";
 
 const TABS: Record<string, { label: string; Icon: ComponentType<IconProps> }> = {
@@ -70,7 +71,8 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, space[3]) + space[2] }]}>
-      <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: alpha(c.contrast, 0.94), boxShadow: shadow.lift }]}>
+      <View accessibilityRole="tablist" style={[styles.bar, { boxShadow: shadow.lift }]}>
+        <Glass tone="ink" style={[StyleSheet.absoluteFill, styles.barGlass]} />
         {item("index")}
         {item("shop")}
         <Press
@@ -101,6 +103,7 @@ const styles = StyleSheet.create({
   },
   // Up and out from the icon's corner, so the bag outline stays readable.
   tabCount: { top: -space[2], right: -space[3] },
+  barGlass: { borderRadius: radius.pill },
   item: { width: control.button, height: control.button, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   indicator: { position: "absolute", bottom: space[1] + space.half, height: 3, borderRadius: radius.pill },
   fab: {

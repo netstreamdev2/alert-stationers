@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBagActions } from "@/lib/bag";
-import { alpha, control, icon, radius, space, useColors } from "@/theme";
+import { control, icon, radius, space, useColors } from "@/theme";
 import { CheckIcon } from "./icons";
+import { Glass } from "./glass";
 import { Press } from "./press";
 import { Text } from "./text";
 
@@ -50,7 +51,8 @@ export function AddBar({ product, optionKey, stock, unitCents }: { product: Publ
   const label = soldOut ? "Sold out for now" : pending ? "Adding…" : added ? "In your bag" : `Add to bag · ${formatRand(unitCents)}`;
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[3]) + space[2], backgroundColor: alpha(c.paper, 0.97), borderTopColor: c.line }]}>
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space[3]) + space[2] }]}>
+      <Glass style={StyleSheet.absoluteFill} />
       {note ? (
         <Text size="small" weight="semibold" color={note.error ? "error" : "inkSoft"} accessibilityLiveRegion="polite" style={styles.note}>
           {note.text}
@@ -74,7 +76,7 @@ export function AddBar({ product, optionKey, stock, unitCents }: { product: Publ
 }
 
 const styles = StyleSheet.create({
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space[5], paddingTop: space[3], borderTopWidth: StyleSheet.hairlineWidth, gap: space[2] },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space[5], paddingTop: space[3], gap: space[2] },
   note: { textAlign: "center" },
   button: { height: control.button, borderRadius: radius.pill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space[2] },
 });

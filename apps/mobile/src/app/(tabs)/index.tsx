@@ -4,10 +4,11 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { FlatList, ScrollView, StyleSheet, View, useWindowDimensions, type ImageStyle, type ViewStyle } from "react-native";
-import Animated, { interpolateColor, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BagButton, ErrorState, LoadingState } from "@/components/chrome";
-import { PlusIcon, ScanIcon, SearchIcon } from "@/components/icons";
+import { ErrorState, LoadingState, RoundButton } from "@/components/chrome";
+import { Glass, GlassScreen } from "@/components/glass";
+import { BellIcon, HeartIcon, PlusIcon, ScanIcon, SearchIcon } from "@/components/icons";
 import { Countdown, PaperTexture, aislePattern } from "@/components/paper";
 import { Press } from "@/components/press";
 import { openProduct, ProductImage, ProductTile, SectionTitle, tintOf } from "@/components/product-ui";
@@ -17,7 +18,7 @@ import { Text } from "@/components/text";
 import { imageUrl } from "@/lib/api";
 import { useCatalogue, type Catalogue } from "@/lib/catalogue";
 import { displayPrice, photoOf, shortName, stockOf } from "@/lib/product";
-import { alpha, categoryTint, control, font, icon, radius, space, tracking, useColors, useShadow } from "@/theme";
+import { categoryTint, control, font, icon, radius, space, tracking, useColors, useShadow } from "@/theme";
 
 const unique = (list: PublicProduct[]) => list.filter((p, i) => list.findIndex((q) => q.slug === p.slug) === i);
 
@@ -37,7 +38,14 @@ function Header() {
             </Text>
           </View>
         </View>
-        <BagButton />
+        <View style={styles.headerActions}>
+          <RoundButton label="Wishlist" onPress={() => router.push("/wishlist")}>
+            <HeartIcon color={c.ink} size={icon.md} />
+          </RoundButton>
+          <RoundButton label="Notifications" onPress={() => router.push("/notifications")}>
+            <BellIcon color={c.ink} size={icon.md} />
+          </RoundButton>
+        </View>
       </View>
       <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.line }]}>
         <Press accessibilityLabel="Search the shop" onPress={() => router.push("/search")} scaleTo={0.98} style={styles.searchHit}>
@@ -243,7 +251,6 @@ function Spotlight({ products }: { products: PublicProduct[] }) {
 }
 
 export default function Home() {
-  const c = useColors();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const catalogue = useCatalogue();
@@ -251,12 +258,10 @@ export default function Home() {
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.set(e.contentOffset.y);
   });
-  // The header picks up a light frost once the page scrolls under it.
-  // Colours are worked out here on the JS thread; the worklet only interpolates them.
-  const clear = alpha(c.paper, 0);
-  const frost = alpha(c.paper, 0.94);
-  const headerStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(scrollY.get(), [0, 12], [clear, frost]),
+  // The header floats over the page; its glass fades in once content scrolls under it.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const backing = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.get(), [0, space[6]], [0, 1], Extrapolation.CLAMP),
   }));
 
   if (catalogue.isPending) return <LoadingState label="Loading the shop" />;
@@ -269,16 +274,24 @@ export default function Home() {
   const popular = unique([...photographed, ...data.products.filter((p) => p.tags.includes("school-list"))]).slice(0, 6);
 
   return (
+    <GlassScreen
+      overlay={
+        <View style={styles.headerOverlay} onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, backing]}>
+            <Glass style={StyleSheet.absoluteFill} />
+          </Animated.View>
+          <View style={{ paddingTop: insets.top + space[1] }}>
+            <Header />
+          </View>
+        </View>
+      }
+    >
     <Animated.ScrollView
       onScroll={onScroll}
       scrollEventThrottle={16}
-      stickyHeaderIndices={[0]}
-      contentContainerStyle={{ paddingBottom: clearance }}
+      contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: clearance }}
       showsVerticalScrollIndicator={false}
     >
-      <Animated.View style={[{ paddingTop: insets.top + space[1] }, headerStyle]}>
-        <Header />
-      </Animated.View>
 
       <View style={styles.sectionFirst}>
         <Banners catalogue={data} />
@@ -306,6 +319,7 @@ export default function Home() {
         <TileGrid products={popular} />
       </View>
     </Animated.ScrollView>
+    </GlassScreen>
   );
 }
 
@@ -317,6 +331,8 @@ const styles = StyleSheet.create({
   col3: { gap: space[3] },
   soft: { opacity: 0.85 },
 
+  headerOverlay: { position: "absolute", top: 0, left: 0, right: 0 },
+  headerActions: { flexDirection: "row", gap: space[2] },
   headerInner: { paddingHorizontal: space[5], paddingBottom: space[3] },
   logo: { width: control.round, height: control.round },
   search: {
