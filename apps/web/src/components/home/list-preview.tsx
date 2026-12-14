@@ -1,10 +1,9 @@
 import { formatRand, schoolListUnitCount, type Catalogue, type SchoolList } from "@alert/core";
 import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons";
-import { LiveLabel } from "@/components/ui";
 import { cssVar } from "@/lib/style";
 
-/** The hero's taped-down checklist card: ticks fill in one by one on load. */
+/** The hero's school list on frosted glass: its items tick themselves off one by one on load. */
 export function ListPreview({ list, catalogue }: { list: SchoolList; catalogue: Catalogue }) {
   const total = catalogue.schoolListTotalCents(list);
   const units = schoolListUnitCount(list);
@@ -15,19 +14,17 @@ export function ListPreview({ list, catalogue }: { list: SchoolList; catalogue: 
     <Link
       href={`/school-lists/${list.slug}`}
       aria-label={`${list.grade} list for ${list.school}: ${list.items.length} items, ${formatRand(total)}. View the list.`}
-      className="group relative block w-full max-w-[22.5rem] -rotate-2 rounded-[1.5rem] bg-surface p-5 text-ink shadow-lift transition-transform duration-500 ease-snap hover:-translate-y-1 hover:-rotate-1"
+      className="glass group/list relative block w-full rounded-card p-6 text-ink transition-transform duration-500 ease-snap hover:-translate-y-1 motion-reduce:transition-none"
     >
-      <span aria-hidden="true" className="tape absolute -top-3 left-1/2 h-7 w-28 -translate-x-1/2 rotate-3" />
-
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[12px] font-medium text-muted">{list.school}</p>
-          <p className="type-accent mt-0.5 text-[1.875rem] leading-none">{list.grade}</p>
+          <p className="text-[13px] font-medium text-muted">{list.school}</p>
+          <p className="type-display mt-0.5 text-[1.75rem] font-extrabold leading-none">{list.grade}</p>
         </div>
-        <LiveLabel className="shrink-0 pt-1">Live</LiveLabel>
+        <p className="pt-1 text-[13px] font-semibold text-pink">{list.items.length} items</p>
       </div>
 
-      <ul className="mt-4 divide-y divide-line">
+      <ul className="mt-5 divide-y divide-ink/8">
         {preview.map((item, index) => (
           <li key={item.product} className="flex items-center gap-3 py-2.5 text-[14px]">
             <span
@@ -44,18 +41,18 @@ export function ListPreview({ list, catalogue }: { list: SchoolList; catalogue: 
           </li>
         ))}
       </ul>
-      <p className="pb-1 pt-2 text-[13px] text-muted">+ {more} more items on the list</p>
+      {more > 0 ? <p className="pt-2 text-[13px] text-muted">+ {more} more on the list</p> : null}
 
-      <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-paper p-3 pl-4">
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-ink/10 pt-4">
         <div>
           <p className="text-[12px] text-muted">
             {list.items.length} items · {units} units
           </p>
-          <p className="text-[17px] font-semibold tabular-nums">{formatRand(total)}</p>
+          <p className="text-[20px] font-bold tabular-nums">{formatRand(total)}</p>
         </div>
-        <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[14px] font-semibold text-paper">
+        <span className="inline-flex h-11 items-center gap-1.5 rounded-full bg-ink px-5 text-[14px] font-semibold text-paper">
           View list
-          <ArrowRightIcon className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+          <ArrowRightIcon className="size-4 transition-transform duration-200 group-hover/list:translate-x-0.5" />
         </span>
       </div>
     </Link>

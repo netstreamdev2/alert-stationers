@@ -49,6 +49,29 @@ select set_config('t.mismatch', public.order_record_payment(current_setting('t.o
 select set_config('t.paid', public.order_record_payment(current_setting('t.order_id')::uuid, 'mock', 'smoke-2', 3000, 'paid')::text, true);
 -- The same notification again changes nothing.
 select set_config('t.replay', public.order_record_payment(current_setting('t.order_id')::uuid, 'mock', 'smoke-2', 3000, 'paid')::text, true);
+-- A second, different payment for the paid order: kept, and flagged for a refund.
+select set_config('t.second', public.order_record_payment(current_setting('t.order_id')::uuid, 'payfast', 'smoke-3', 3000, 'paid')::text, true);
+
+-- The notification log: the server writes it, it can't be changed, and shoppers can't see it.
+insert into public.payment_notifications (provider, verdict, reason, order_ref) values ('payfast', 'rejected', 'bad_signature', 'smoke');
+do $$
+begin
+  update public.payment_notifications set reason = 'edited' where order_ref = 'smoke';
+  perform set_config('t.log_edit', 'ALLOWED (bug)', true);
+exception when others then
+  perform set_config('t.log_edit', sqlstate, true);
+end $$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"0d0e0000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false,"aal":"aal1"}';
+select set_config('t.log_seen', (select count(*)::text from public.payment_notifications), true);
+do $$
+begin
+  insert into public.payment_notifications (provider, verdict) values ('payfast', 'recorded');
+  perform set_config('t.log_insert', 'ALLOWED (bug)', true);
+exception when others then
+  perform set_config('t.log_insert', sqlstate, true);
+end $$;
+set local role service_role;
 
 -- A guest can't order.
 do $$
@@ -66,6 +89,10 @@ select json_build_object(
   'wrong_amount', current_setting('t.mismatch')::jsonb,
   'paid', current_setting('t.paid')::jsonb,
   'replay', current_setting('t.replay')::jsonb,
+  'second_payment', current_setting('t.second')::jsonb,
+  'log_edit', current_setting('t.log_edit'),
+  'log_seen_by_shopper', current_setting('t.log_seen'),
+  'log_insert_by_shopper', current_setting('t.log_insert'),
   'stock_moved', current_setting('t.on_hand_before')::int - (select on_hand from public.stock_levels where variant_id = current_setting('t.variant')::uuid),
   'holds_left', (select count(*) from public.stock_holds where order_id = current_setting('t.order_id')::uuid),
   'events', (select json_agg(kind order by id) from public.order_events where order_id = current_setting('t.order_id')::uuid),

@@ -1,3 +1,4 @@
+import { toLocalPhone } from "@alert/core/orders";
 import { formatDateTimeSA } from "@alert/core/time";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -26,7 +27,7 @@ function SettingsForm({ email, profile }: { email: string; profile: Profile }) {
   const insets = useSafeAreaInsets();
   const save = useSaveProfile();
   const [fullName, setFullName] = useState(profile.fullName ?? "");
-  const [phone, setPhone] = useState(profile.phone ? `0${profile.phone.slice(3)}` : "");
+  const [phone, setPhone] = useState(toLocalPhone(profile.phone));
   const [marketing, setMarketing] = useState(profile.marketingConsent);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 

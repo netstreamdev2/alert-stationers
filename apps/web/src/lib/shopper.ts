@@ -2,6 +2,7 @@ import type { Database } from "@alert/db/types";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 
 export type ShopperDb = SupabaseClient<Database>;
 
@@ -11,6 +12,9 @@ export type ShopperDb = SupabaseClient<Database>;
  * can't read it.
  */
 export async function shopperDb(): Promise<ShopperDb> {
+  // Request time only, never a prerender or prefetch: reading a session checks its expiry against
+  // the clock (Date.now() inside auth-js), which Cache Components forbids while prerendering.
+  await connection();
   const store = await cookies();
   return createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookieOptions: { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" },

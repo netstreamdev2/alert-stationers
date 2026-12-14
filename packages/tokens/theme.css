@@ -243,6 +243,40 @@
   --rule: rgb(255 255 255 / 0.07);
 }
 
+/* Frosted glass: a translucent surface that blurs what's behind it, with a light top edge.
+   Only works over colour (the ambient wash, imagery): on flat paper it reads as a plain panel. */
+@utility glass {
+  background-color: color-mix(in oklab, var(--surface) 58%, transparent);
+  backdrop-filter: blur(28px) saturate(1.6);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  border: 1px solid color-mix(in oklab, var(--surface) 75%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--surface) 90%, transparent),
+    var(--lift);
+}
+/* A stronger frost for small floating controls (sticky bars, chips) */
+@utility glass-strong {
+  background-color: color-mix(in oklab, var(--surface) 78%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
+}
+
+/* A shop awning: stripes with a scalloped bottom edge. Set the colour with a bg-* class.
+   The mask only clips (black = keep); colours come from tokens. */
+@utility awning {
+  --awning-w: 4.5rem;
+  --awning-dip: 1.1rem;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--awning-w) - 2px),
+    color-mix(in oklab, var(--ink) 55%, transparent) calc(var(--awning-w) - 2px) var(--awning-w)
+  );
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--awning-dip)) no-repeat,
+    radial-gradient(50% 100% at 50% 0, #000 97%, transparent 100%) bottom left / var(--awning-w) var(--awning-dip) repeat-x;
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {

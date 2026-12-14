@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_STEP_MS, deliveryFeeCents, orderProgress, vatIncludedCents } from "../src/orders";
+import { DEMO_STEP_MS, deliveryFeeCents, orderProgress, toE164Phone, toLocalPhone, vatIncludedCents } from "../src/orders";
 import { checkoutSchema, fieldErrors } from "../src/orders-schema";
 
 const paidAt = "2026-11-11T08:00:00.000Z";
@@ -99,5 +99,22 @@ describe("real orders track their recorded status, not the demo timer", () => {
   it("is final once collected", () => {
     const p = orderProgress({ ...base, method: "collect", status: "collected", history: [] }, Date.parse("2026-12-01T12:00:00.000Z"));
     expect(p.final).toBe(true);
+  });
+});
+
+describe("phone numbers", () => {
+  it("stores South African numbers in one form, whichever way they were typed", () => {
+    expect(toE164Phone("082 123 4567")).toBe("+27821234567");
+    expect(toE164Phone("(082) 123-4567")).toBe("+27821234567");
+    expect(toE164Phone("+27 82 123 4567")).toBe("+27821234567");
+    expect(toE164Phone("0021234567")).toBeNull();
+    expect(toE164Phone("+44 7700 900123")).toBeNull();
+    expect(toE164Phone("")).toBeNull();
+  });
+
+  it("shows a stored number the way shoppers write it", () => {
+    expect(toLocalPhone("+27821234567")).toBe("082 123 4567");
+    expect(toLocalPhone(null)).toBe("");
+    expect(toLocalPhone("not a number")).toBe("");
   });
 });

@@ -411,3 +411,140 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* ---------------------- Pencil mascot ---------------------- */
+/* Where the mascot says hello (the account page), it waves twice on arrival, then on hover. */
+@keyframes mascot-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25%,
+  75% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+.mascot-hello .mascot-arm {
+  animation: mascot-wave 1.3s var(--e-glide) 0.6s 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-hello .mascot-arm {
+    animation: none;
+  }
+}
+
+/* ---------------------- Account area on phones ---------------------- */
+/* The account area works like an app there: its screens sit right under the top bar, without the
+   store's search row and aisle chips. */
+@media (width < 64rem) {
+  body:has([data-area="account"]) [data-shop-subnav] {
+    display: none;
+  }
+}
+
+/* ---------------------- Hero deal strip ---------------------- */
+/* The discount sticker is slapped onto the page, then gives a little wiggle every few seconds. */
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-16deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-5deg);
+  }
+}
+@keyframes sticker-wiggle {
+  0%,
+  86%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  90% {
+    transform: rotate(4deg);
+  }
+  94% {
+    transform: rotate(-10deg);
+  }
+  97% {
+    transform: rotate(-3deg);
+  }
+}
+.stamp {
+  animation:
+    stamp 0.55s var(--e-snap) var(--delay, 0ms) both,
+    sticker-wiggle 5s ease-in-out calc(var(--delay, 0ms) + 2s) infinite;
+}
+/* An arrow that nudges forward now and then: there's more behind this link. */
+@keyframes nudge {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  80% {
+    transform: translateX(6px);
+  }
+  88% {
+    transform: none;
+  }
+  94% {
+    transform: translateX(3px);
+  }
+}
+.nudge {
+  animation: nudge 3.2s var(--e-glide) 2.5s infinite;
+}
+
+/* ---------------------- A real sheet of paper (wide screens) ---------------------- */
+/* Flat paper lying on the desk: square-ish corners, a faint grain, a folded-down corner and a second
+   sheet peeking out underneath. It lifts only as much as real paper does. Phones stay flat. */
+@media (width >= 64rem) {
+  .paper-stack {
+    position: relative;
+    isolation: isolate;
+    filter: drop-shadow(0 1px 0 color-mix(in oklab, var(--ink) 7%, transparent))
+      drop-shadow(0 14px 18px color-mix(in oklab, var(--ink) 9%, transparent));
+  }
+  .paper-stack::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--surface) 93%, var(--ink));
+    transform: rotate(-2.4deg) translate(-10px, 10px);
+  }
+  .paper-sheet {
+    --fold: 3.25rem;
+    position: relative;
+    border-radius: 3px;
+    background-color: var(--surface);
+    /* Paper grain: fine noise at a few percent, no colour of its own. */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .03 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+  }
+  /* The folded-down corner: the back of the paper, a shade darker. */
+  .paper-sheet::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--fold);
+    height: var(--fold);
+    border-bottom-left-radius: 4px;
+    background: linear-gradient(
+      to bottom left,
+      transparent 50%,
+      color-mix(in oklab, var(--surface) 86%, var(--ink)) 50%,
+      color-mix(in oklab, var(--surface) 94%, var(--ink))
+    );
+  }
+}

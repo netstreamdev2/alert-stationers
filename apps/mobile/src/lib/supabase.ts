@@ -56,6 +56,8 @@ export const db = createClient<Database>(url, key, {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: false,
+    // Google sign-in returns a one-time code that only this app (holding the PKCE verifier) can use.
+    flowType: "pkce",
     lock: processLock,
   },
 });

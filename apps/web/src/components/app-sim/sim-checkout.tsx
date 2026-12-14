@@ -3,6 +3,7 @@
 import { formatRand } from "@alert/core/money";
 import {
   DELIVERY_OPTIONS,
+  DEMO_PAYMENT_METHODS,
   PAYMENT_OPTIONS,
   SA_PROVINCES,
   deliveryFeeCents,
@@ -164,7 +165,7 @@ export function SimCheckout() {
         <section className="space-y-2">
           <h2 className="text-[15px] font-bold">Payment</h2>
           <div className="grid grid-cols-2 gap-2">
-            {(Object.keys(PAYMENT_OPTIONS) as PaymentMethod[]).map((key) => (
+            {DEMO_PAYMENT_METHODS.map((key) => (
               <Choice key={key} selected={payment === key} onClick={() => setPayment(key)} title={PAYMENT_OPTIONS[key].label} detail={PAYMENT_OPTIONS[key].detail} />
             ))}
           </div>

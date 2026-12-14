@@ -22,8 +22,8 @@ export function BagRefresher() {
 
   if (messages.length === 0) return null;
   return (
-    <div role="status" className="mt-6 rounded-2xl border border-warning/40 bg-surface p-4 text-[15px]">
-      <p className="font-semibold">We&rsquo;ve updated your bag</p>
+    <div role="status" className="glass mt-6 rounded-tile p-5 text-[15px]">
+      <p className="font-semibold text-warning">We&rsquo;ve updated your bag</p>
       <ul className="mt-1 space-y-1 text-ink-soft">
         {messages.map((message) => (
           <li key={message}>{message}</li>

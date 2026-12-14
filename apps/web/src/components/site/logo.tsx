@@ -7,7 +7,16 @@ import { cn } from "@/lib/cn";
  * because the badge's own lettering is too small to read at header size.
  * Replace with an approved horizontal lockup when one exists (see ASSET-BRIEF §2.2).
  */
-export function Logo({ className, preload = false }: { className?: string; preload?: boolean }) {
+export function Logo({
+  className,
+  preload = false,
+  tone = "paper",
+}: {
+  className?: string;
+  preload?: boolean;
+  /** "contrast" on ink surfaces: the typed wordmark turns light. The client's badge is never recoloured. */
+  tone?: "paper" | "contrast";
+}) {
   return (
     <Link
       href="/"
@@ -23,8 +32,8 @@ export function Logo({ className, preload = false }: { className?: string; prelo
         className="size-10 sm:size-11 lg:size-12"
       />
       <span aria-hidden="true" className="type-display text-[1rem] font-extrabold italic leading-[0.9]">
-        <span className="block text-pink">ALERT</span>
-        <span className="block text-ink">STATIONERS</span>
+        <span className={cn("block", tone === "contrast" ? "text-pink-bright" : "text-pink")}>ALERT</span>
+        <span className={cn("block", tone === "contrast" ? "text-on-contrast" : "text-ink")}>STATIONERS</span>
       </span>
     </Link>
   );

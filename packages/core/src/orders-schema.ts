@@ -27,7 +27,8 @@ export const addressSchema = z.object({
 export const checkoutSchema = z
   .object({
     method: z.enum(["courier", "collect"]),
-    payment: z.enum(["card", "eft"]),
+    // The real checkout sends "payfast"; the proof-of-concept prototype still sends its demo methods.
+    payment: z.enum(["card", "eft", "payfast"]),
     contact: contactSchema,
     address: addressSchema.optional(),
   })
@@ -45,7 +46,7 @@ export const storedOrderSchema = z.object({
   channel: z.enum(["web", "app"]),
   placedAt: iso,
   method: z.enum(["courier", "collect"]),
-  payment: z.enum(["card", "eft"]),
+  payment: z.enum(["card", "eft", "payfast"]),
   contact: z.object({ name: z.string(), phone: z.string(), email: z.string().optional() }),
   address: addressSchema.optional(),
   lines: z.array(

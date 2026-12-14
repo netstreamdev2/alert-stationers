@@ -1,33 +1,29 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
-import { PulseIcon, SchoolListIcon, ShieldCheckIcon } from "@/components/icons";
-import { Logo } from "./logo";
+import { ShieldCheckIcon } from "@/components/icons";
 import { getCatalogue } from "@/lib/catalogue";
+import { PencilMascot } from "./mascot";
 import { aisleLinks, type NavLink } from "./nav-links";
 
-const promises = [
-  { Icon: PulseIcon, title: "Live stock", body: "Updated the moment something sells." },
-  { Icon: SchoolListIcon, title: "School lists in one tap", body: "Every item for the grade, at today's prices." },
-  { Icon: ShieldCheckIcon, title: "Secure checkout", body: "Card details never touch our servers." },
-];
-
+/** Only pages that exist. Add a link here when its page ships, never before. */
 const columns = (shop: NavLink[]): { title: string; links: NavLink[] }[] => [
   { title: "Shop", links: shop },
   {
-    title: "Help",
+    title: "Your account",
     links: [
-      { href: "/help/delivery", label: "Delivery" },
-      { href: "/help/returns", label: "Returns" },
-      { href: "/contact", label: "Contact us" },
+      { href: "/account", label: "Account" },
+      { href: "/account/orders", label: "Track an order" },
+      { href: "/bag", label: "Your bag" },
+      { href: "/account/settings", label: "Settings" },
     ],
   },
   {
-    title: "Company",
+    title: "Help",
     links: [
-      { href: "/about", label: "About us" },
-      { href: "/privacy", label: "Privacy policy" },
-      { href: "/terms", label: "Terms of sale" },
-      { href: "/admin", label: "Staff admin (demo)" },
+      { href: "/account/help", label: "Help & support" },
+      { href: "/legal/refunds", label: "Returns & refunds" },
+      { href: "/legal/privacy", label: "Privacy" },
+      { href: "/legal/terms", label: "Terms of use" },
     ],
   },
 ];
@@ -41,33 +37,31 @@ async function CopyrightYear() {
 export async function SiteFooter() {
   const shopLinks = aisleLinks((await getCatalogue()).categories);
   return (
-    <footer className="mt-20 border-t border-line bg-surface lg:mt-28">
-      <div className="shell">
-        <ul className="grid grid-cols-1 gap-6 border-b border-line py-10 sm:grid-cols-3">
-          {promises.map(({ Icon, title, body }) => (
-            <li key={title} className="flex gap-3.5">
-              <Icon className="mt-0.5 size-6 shrink-0 text-pink" />
-              <div>
-                <p className="font-semibold">{title}</p>
-                <p className="text-[14px] text-muted">{body}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+    // The surface runs behind the awning too, so its scallops hang over the shop, not the page.
+    <footer className="group relative mt-24 bg-surface lg:mt-32">
+      <div aria-hidden="true" className="awning h-11 bg-brand sm:h-12" />
 
-        <div className="grid grid-cols-1 gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]">
-          <div>
-            <Logo />
-            <p className="mt-4 max-w-[32ch] text-[14px] text-muted">School, office and art supplies, on the website and in the app.</p>
-            <p className="mt-3 text-[13px] text-muted">Proof of concept. Products and prices are demo data.</p>
+      <div className="shell grid grid-cols-1 gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:gap-16 lg:py-12">
+        <div className="flex items-center gap-5">
+          <PencilMascot name="footer-mascot" className="-my-4 h-36 w-auto shrink-0 sm:h-44" />
+          <div className="min-w-0">
+            <Link href="/" aria-label="Alert Stationers, home" className="type-display block whitespace-nowrap text-[length:clamp(1.75rem,3.2vw,2.5rem)] font-extrabold italic leading-none tracking-tight">
+              <span className="text-pink">Alert</span> <span className="text-ink">Stationers</span>
+            </Link>
+            <p className="mt-3 max-w-[36ch] text-[15px] leading-snug text-ink-soft">
+              From the first day of school to the last page of the year, there&rsquo;s a little something for every desk.
+            </p>
           </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3">
           {columns(shopLinks).map((column) => (
             <nav key={column.title} aria-label={column.title}>
-              <p className="eyebrow text-muted">{column.title}</p>
-              <ul className="mt-4 space-y-2.5">
+              <p className="text-[13px] font-bold text-pink">{column.title}</p>
+              <ul className="mt-3 space-y-1.5">
                 {column.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="text-[15px] text-ink-soft transition-colors hover:text-pink">
+                    <Link href={link.href} className="text-[14px] font-medium text-ink transition-colors hover:text-pink">
                       {link.label}
                     </Link>
                   </li>
@@ -76,12 +70,17 @@ export async function SiteFooter() {
             </nav>
           ))}
         </div>
+      </div>
 
-        <div className="flex flex-col gap-2 border-t border-line py-6 text-[13px] text-muted sm:flex-row sm:justify-between">
+      <div className="border-t border-line">
+        <div className="shell flex flex-col gap-2 py-4 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © <CopyrightYear /> Alert Stationers
+            © <CopyrightYear /> Alert Stationers. Prices in rand, VAT included.
           </p>
-          <p>All prices are in rand and include VAT.</p>
+          <p className="flex items-center gap-2 font-semibold text-ink">
+            <ShieldCheckIcon className="size-4 text-success" />
+            Payments secured by PayFast
+          </p>
         </div>
       </div>
     </footer>

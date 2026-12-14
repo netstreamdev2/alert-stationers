@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
   const body: unknown = await request.json().catch(() => null);
   const details = typeof body === "object" && body && "details" in body ? body.details : null;
-  const placed = await placeOrder(db, { id: user.id, email: user.email }, details, "app");
+  const placed = await placeOrder(db, { id: user.id, email: user.email, createdAt: user.created_at }, details, "app");
   if (!placed.ok) return Response.json({ error: placed.error, fields: placed.fields ?? {} }, { status: 422 });
 
   const origin = new URL(request.url).origin;

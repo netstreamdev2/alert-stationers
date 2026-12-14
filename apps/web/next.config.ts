@@ -7,11 +7,14 @@ const nextConfig: NextConfig = {
   // Browser console forwarding writes to .next/dev/logs on every page load, which re-triggered
   // Turbopack rebuilds and reloaded open pages in a loop. Read browser logs in the browser.
   logging: { browserToTerminal: false },
+  // Dev only: the phone reaches this server at 127.0.0.1 through adb reverse. Without this, Next
+  // refuses its dev connection from that hostname and pages opened there keep reloading.
+  allowedDevOrigins: ["127.0.0.1"],
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
   // Shared workspace packages ship TypeScript source.
-  transpilePackages: ["@alert/core", "@alert/content", "@alert/db", "@alert/tokens"],
+  transpilePackages: ["@alert/core", "@alert/content", "@alert/db", "@alert/payments", "@alert/tokens"],
   images: {
     // CMS images, and only from our own media bucket. Shoppers load them through /_next/image.
     remotePatterns: supabaseUrl ? [new URL(`${supabaseUrl}/storage/v1/object/public/media/**`)] : [],

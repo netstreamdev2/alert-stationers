@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { HeartIcon, SchoolListIcon, UserIcon } from "@/components/icons";
+import { currentAccount } from "@/lib/account";
 import { readBag } from "@/lib/bag-store";
 import { cn } from "@/lib/cn";
 import { BagLink } from "./bag-link";
@@ -39,6 +40,31 @@ function IconLink({
   );
 }
 
+/**
+ * The account link: "Sign in" for visitors and guests, "Account" once signed in. A plain icon and
+ * word, like any serious store; on phones just the icon.
+ */
+async function HeaderAccount() {
+  const account = await currentAccount();
+  return <AccountLink signedIn={Boolean(account)} />;
+}
+
+/** signedIn null: still loading, so no word yet (never a wrong "Sign in" flash). */
+function AccountLink({ signedIn }: { signedIn: boolean | null }) {
+  return (
+    <Link
+      href={signedIn === false ? "/sign-in?next=/account" : "/account"}
+      aria-label={signedIn === false ? "Sign in" : "Your account"}
+      className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-2.5 text-[14px] font-semibold text-ink transition-colors hover:bg-ink/6 lg:px-3.5"
+    >
+      <UserIcon className="size-6" />
+      <span aria-hidden="true" className="hidden lg:inline">
+        {signedIn === null ? "" : signedIn ? "Account" : "Sign in"}
+      </span>
+    </Link>
+  );
+}
+
 async function HeaderBag() {
   const count = (await readBag()).reduce((sum, line) => sum + line.qty, 0);
   return <BagLink count={count} />;
@@ -58,9 +84,10 @@ export async function SiteHeader() {
           <Logo preload />
           <SearchForm id="search-desktop" className="hidden max-w-[560px] flex-1 lg:flex" />
           <nav aria-label="Account and bag" className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
-            <IconLink href="/account/orders" label="Your orders" onPhones={false}>
-              <UserIcon />
-            </IconLink>
+            {/* Who's signed in reads the session cookie, so it streams in after the shell. */}
+            <Suspense fallback={<AccountLink signedIn={null} />}>
+              <HeaderAccount />
+            </Suspense>
             <IconLink href="/wishlist" label="Wishlist" onPhones={false}>
               <HeartIcon />
             </IconLink>
@@ -72,11 +99,11 @@ export async function SiteHeader() {
         </div>
       </header>
 
-      <div className="shell pt-3 lg:hidden">
+      <div data-shop-subnav className="shell pt-3 lg:hidden">
         <SearchForm id="search-mobile" className="flex" />
       </div>
 
-      <nav aria-label="Aisles" className="shell">
+      <nav data-shop-subnav aria-label="Aisles" className="shell">
         <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
           <li className="shrink-0">
             <Link

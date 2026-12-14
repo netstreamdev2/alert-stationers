@@ -1,11 +1,13 @@
-import { formatRand, formatTimeSA } from "@alert/core";
+import { formatRand } from "@alert/core";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { BagLineRow } from "@/components/bag/bag-line-row";
 import { BagRefresher } from "@/components/bag/bag-refresher";
-import { BagIcon } from "@/components/icons";
+import { HoldTimer } from "@/components/bag/hold-timer";
+import { ArrowRightIcon, ShieldCheckIcon } from "@/components/icons";
 import { categoryTile } from "@/components/product/tile";
-import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
+import { Ambient, ButtonLink } from "@/components/ui";
 import { readBagState } from "@/lib/bag-store";
 import { getCatalogue } from "@/lib/catalogue";
 
@@ -13,21 +15,25 @@ export const metadata: Metadata = { title: "Your bag" };
 
 export default function BagPage() {
   return (
-    <div className="shell pt-4">
-      <Breadcrumbs trail={[{ href: "/", label: "Home" }, { label: "Bag" }]} />
-      <Suspense fallback={<BagSkeleton />}>
-        <BagContents />
-      </Suspense>
+    <div className="relative isolate">
+      <Ambient />
+      <div className="shell pb-28 pt-8 lg:pb-16 lg:pt-12">
+        <Suspense fallback={<BagSkeleton />}>
+          <BagContents />
+        </Suspense>
+      </div>
     </div>
   );
 }
 
 function BagSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading your bag" className="mt-8 animate-pulse">
-      <div className="h-10 w-48 rounded bg-line/80" />
-      <div className="mt-8 h-28 rounded-2xl bg-line/60" />
-      <div className="mt-4 h-28 rounded-2xl bg-line/60" />
+    <div aria-busy="true" aria-label="Loading your bag" className="animate-pulse">
+      <div className="h-11 w-56 rounded-xl bg-ink/8" />
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="glass h-80 rounded-card" />
+        <div className="glass h-72 rounded-card" />
+      </div>
     </div>
   );
 }
@@ -38,71 +44,88 @@ async function BagContents() {
 
   if (bag.lines.length === 0) {
     return (
-      <div className="mx-auto max-w-lg py-16 text-center">
-        <div aria-hidden="true" className="pattern-ruled mx-auto grid size-28 rotate-[-4deg] place-items-center rounded-card bg-tint-blush">
-          <BagIcon className="size-12 text-pink" strokeWidth={1.5} />
-        </div>
-        <h1 className="type-display mt-8 text-[2.25rem] font-extrabold leading-none">
-          Your bag is <span className="type-accent text-pink">empty.</span>
-        </h1>
-        <p className="mt-4 text-[17px] text-ink-soft">Start with a school list, or browse the aisles.</p>
+      <div className="glass mx-auto max-w-xl rounded-card px-6 py-14 text-center sm:px-12">
+        <h1 className="type-display text-[2.25rem] font-extrabold leading-none sm:text-[2.75rem]">Your bag is empty</h1>
+        <p className="mx-auto mt-4 max-w-[38ch] text-[16px] text-ink-soft">
+          Start with your school&rsquo;s list and get the whole grade in one go, or browse the aisles.
+        </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <ButtonLink href="/school-lists">Find your school list</ButtonLink>
           <ButtonLink href="/shop" variant="outline">
-            Shop everything
+            Browse the shop
           </ButtonLink>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-14">
-      <section aria-labelledby="bag-title">
-        <Label>Your bag</Label>
-        <h1 id="bag-title" className="type-display mt-3 text-[2.5rem] font-extrabold leading-none">
-          {bag.count} {bag.count === 1 ? "item" : "items"}
-        </h1>
-        {state.holdsExpireAt ? (
-          <p className="mt-3 text-[15px] text-ink-soft">
-            We&rsquo;re holding these for you until <span className="font-semibold tabular-nums">{formatTimeSA(state.holdsExpireAt)}</span>, so
-            nobody else can buy them first.
-          </p>
-        ) : null}
-        <BagRefresher />
-        <ul className="mt-6 divide-y divide-line border-y border-line">
-          {bag.lines.map((line) => (
-            <BagLineRow key={line.key} line={line} tintClass={categoryTile[line.category].tint} />
-          ))}
-        </ul>
-      </section>
+  const count = `${bag.count} ${bag.count === 1 ? "item" : "items"}`;
 
-      <aside aria-labelledby="summary-title" className="lg:sticky lg:top-28 lg:self-start">
-        <div className="rounded-card border border-line bg-surface p-6">
-          <h2 id="summary-title" className="type-display text-[1.375rem] font-extrabold">
-            Summary
-          </h2>
-          <dl className="mt-5 space-y-3 text-[15px]">
-            <div className="flex justify-between">
-              <dt className="text-ink-soft">Subtotal</dt>
-              <dd className="font-semibold tabular-nums">{formatRand(bag.subtotalCents)}</dd>
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <h1 id="bag-title" className="type-display text-[2.5rem] font-extrabold leading-none sm:text-[3rem]">
+          Your bag <span className="text-muted">({bag.count})</span>
+        </h1>
+        {state.holdsExpireAt ? <HoldTimer expiresAt={state.holdsExpireAt} /> : null}
+      </div>
+      <BagRefresher />
+
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+        <section aria-labelledby="bag-title" className="glass rounded-card px-4 sm:px-7">
+          <ul className="divide-y divide-ink/8">
+            {bag.lines.map((line) => (
+              <BagLineRow key={line.key} line={line} tintClass={categoryTile[line.category].tint} />
+            ))}
+          </ul>
+        </section>
+
+        <aside aria-labelledby="summary-title" className="lg:sticky lg:top-28 lg:self-start">
+          <div className="glass rounded-card p-6 sm:p-7">
+            <h2 id="summary-title" className="text-[17px] font-semibold">
+              Order summary
+            </h2>
+            <dl className="mt-5 space-y-3 text-[15px]">
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-soft">Subtotal · {count}</dt>
+                <dd className="font-semibold tabular-nums">{formatRand(bag.subtotalCents)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-soft">Delivery</dt>
+                <dd className="text-ink-soft">Worked out at checkout</dd>
+              </div>
+            </dl>
+            <div className="mt-5 flex items-baseline justify-between gap-4 border-t border-ink/10 pt-5">
+              <p className="font-semibold">Total</p>
+              <p className="type-display text-[2rem] font-extrabold leading-none tabular-nums">{formatRand(bag.subtotalCents)}</p>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-ink-soft">Delivery</dt>
-              <dd className="text-muted">At checkout</dd>
-            </div>
-          </dl>
-          <div className="mt-5 flex items-baseline justify-between border-t border-line pt-5">
-            <p className="font-semibold">Total</p>
-            <p className="text-[1.5rem] font-bold tabular-nums">{formatRand(bag.subtotalCents)}</p>
+            <p className="mt-1.5 text-right text-[12px] text-muted">Prices include VAT</p>
+            <ButtonLink href="/checkout" className="mt-6 h-14 w-full text-[16px]">
+              Checkout
+              <ArrowRightIcon className="size-[18px]" />
+            </ButtonLink>
+            <p className="mt-4 flex items-center justify-center gap-2 text-[13px] text-muted">
+              <ShieldCheckIcon className="size-4 text-success" />
+              Secure payment with PayFast
+            </p>
           </div>
-          <p className="mt-1 text-right text-[12px] text-muted">Includes VAT</p>
-          <ButtonLink href="/checkout" className="mt-6 h-14 w-full text-[16px]">
-            Checkout
-          </ButtonLink>
-          <p className="mt-3 text-center text-[13px] text-muted">Delivery is worked out at checkout.</p>
+          <Link href="/shop" className="mt-4 hidden items-center justify-center gap-1.5 text-[14px] font-semibold text-ink-soft hover:text-ink lg:flex">
+            Continue shopping
+          </Link>
+        </aside>
+      </div>
+
+      {/* Phones: the total and checkout stay in reach while scrolling the bag. */}
+      <div className="glass-strong fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-4 rounded-full py-2 pl-6 pr-2 shadow-lift lg:hidden">
+        <div className="min-w-0">
+          <p className="text-[12px] text-muted">{count} · incl. VAT</p>
+          <p className="text-[18px] font-bold leading-tight tabular-nums">{formatRand(bag.subtotalCents)}</p>
         </div>
-      </aside>
-    </div>
+        <ButtonLink href="/checkout" className="h-12 shrink-0">
+          Checkout
+          <ArrowRightIcon className="size-[18px]" />
+        </ButtonLink>
+      </div>
+    </>
   );
 }

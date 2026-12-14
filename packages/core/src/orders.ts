@@ -7,16 +7,26 @@
  */
 
 export type FulfilmentMethod = "courier" | "collect";
-export type PaymentMethod = "card" | "eft";
+/** "card" and "eft" are the proof of concept's demo methods; real orders are paid through PayFast. */
+export type PaymentMethod = "card" | "eft" | "payfast";
+
+/**
+ * What the real checkout (web and app) offers. PayFast is the only provider (decided 2026-12-13):
+ * the shopper picks a method on PayFast's page, from the ones the merchant account has switched on.
+ */
+export const CHECKOUT_PAYMENT_METHODS = ["payfast"] as const satisfies readonly PaymentMethod[];
+/** The proof-of-concept prototype (/app preview and demo orders) keeps its own two. */
+export const DEMO_PAYMENT_METHODS = ["card", "eft"] as const satisfies readonly PaymentMethod[];
 
 export const DELIVERY_OPTIONS: Record<FulfilmentMethod, { label: string; detail: string; feeCents: number; freeFromCents?: number }> = {
   courier: { label: "Courier delivery", detail: "2–4 working days", feeCents: 9900, freeFromCents: 75000 },
   collect: { label: "Collect in store", detail: "Usually ready within 2 hours", feeCents: 0 },
 };
 
-export const PAYMENT_OPTIONS: Record<PaymentMethod, { label: string; detail: string }> = {
-  card: { label: "Card", detail: "Visa, Mastercard" },
-  eft: { label: "Instant EFT", detail: "Pay from your banking app" },
+export const PAYMENT_OPTIONS: Record<PaymentMethod, { label: string; detail: string; paidVia: string }> = {
+  card: { label: "Card", detail: "Visa, Mastercard", paidVia: "by card" },
+  eft: { label: "Instant EFT", detail: "Pay from your banking app", paidVia: "by Instant EFT" },
+  payfast: { label: "PayFast", detail: "Choose how to pay on PayFast's secure page", paidVia: "through PayFast" },
 };
 
 export const SA_PROVINCES = [
@@ -39,6 +49,21 @@ export function deliveryFeeCents(method: FulfilmentMethod, subtotalCents: number
 }
 
 /** The VAT already inside a VAT-inclusive total (15%). */
+/** "+27821234567" from "082 123 4567" or "+27 82 123 4567"; null if it isn't a South African number. Profiles store this form. */
+export function toE164Phone(input: string): string | null {
+  const digits = input.replace(/[\s()-]/g, "");
+  if (/^0[1-8]\d{8}$/.test(digits)) return `+27${digits.slice(1)}`;
+  if (/^\+27[1-8]\d{8}$/.test(digits)) return digits;
+  return null;
+}
+
+/** "082 123 4567" from a stored "+27821234567", for showing in a form. */
+export function toLocalPhone(e164: string | null | undefined): string {
+  if (!e164 || !/^\+27[1-8]\d{8}$/.test(e164)) return "";
+  const local = `0${e164.slice(3)}`;
+  return `${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`;
+}
+
 export function vatIncludedCents(totalCents: number): number {
   return Math.round((totalCents * 15) / 115);
 }

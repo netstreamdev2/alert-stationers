@@ -1,12 +1,10 @@
 "use client";
 
-import { formatRand } from "@alert/core/money";
 import { PAYMENT_OPTIONS, type PaymentMethod } from "@alert/core/orders";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { payWithTestGateway } from "@/app/actions/checkout";
-import { ShieldCheckIcon } from "@/components/icons";
-import { cn } from "@/lib/cn";
+import { PayAlert, PaySummary } from "./pay-summary";
 
 /**
  * Stands in for the provider's hosted payment page (PayFast / Yoco). Deliberately plain
@@ -45,66 +43,48 @@ export function MockGateway({
   }
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="overflow-hidden rounded-[28px] border border-line bg-surface shadow-lift">
-        <div className="flex items-center justify-between border-b border-line bg-paper px-6 py-4">
-          <p className="flex items-center gap-2 text-[14px] font-semibold">
-            <ShieldCheckIcon className="size-5 text-success" />
-            Secure test payment
+    <div className="mx-auto max-w-lg">
+      <PaySummary orderId={id} totalCents={totalCents} test orderLink={!link} />
+
+      <div className="mt-8 space-y-5 border-t border-ink/10 pt-8">
+        {paidInApp ? (
+          <p role="status" className="border-l-[3px] border-success pl-4 text-[15px] font-semibold text-ink">
+            Paid. Close this page to go back to the app: your order is there.
           </p>
-          <span className="rounded-[5px] bg-ink px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-paper">Test mode</span>
-        </div>
-        <div className="px-6 py-7">
-          <p className="text-[13px] text-muted">Paying</p>
-          <p className="text-[17px] font-semibold">Alert Stationers (demo)</p>
-          <p className="mt-5 text-[13px] text-muted">Amount</p>
-          <p className="text-[2.5rem] font-bold leading-tight tabular-nums">{formatRand(totalCents)}</p>
-          <dl className="mt-5 space-y-2 border-t border-line pt-5 text-[14px]">
-            <div className="flex justify-between">
-              <dt className="text-muted">Reference</dt>
-              <dd className="font-medium tabular-nums">{id}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-muted">Method</dt>
-              <dd className="font-medium">{PAYMENT_OPTIONS[payment].label}</dd>
-            </div>
-          </dl>
+        ) : null}
+        {declined && !pending && !paidInApp ? <PayAlert>The test payment was declined. Nothing was charged. You can try again.</PayAlert> : null}
 
-          {paidInApp ? (
-            <p role="status" className="mt-6 rounded-2xl bg-tint-sage px-4 py-3 text-[15px] font-semibold text-ink">
-              Paid. Close this page to go back to the app: your order is there.
-            </p>
-          ) : null}
-
-          {declined && !pending && !paidInApp ? (
-            <p role="alert" className="mt-6 rounded-2xl bg-pink-tint px-4 py-3 text-[14px] font-medium text-error">
-              The test payment was declined. Nothing was charged. You can try again.
-            </p>
-          ) : null}
-
-          <div className="mt-7 grid gap-3">
-            <button
-              type="button"
-              onClick={() => respond("approve")}
-              disabled={pending || paidInApp}
-              className="flex h-14 items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-paper transition-colors hover:bg-ink-soft disabled:opacity-70"
-            >
-              {pending && choice === "approve" ? "Approving…" : `Approve test payment`}
-            </button>
-            <button
-              type="button"
-              onClick={() => respond("decline")}
-              disabled={pending || paidInApp}
-              className={cn(
-                "flex h-12 items-center justify-center rounded-full border border-line-strong text-[15px] font-semibold text-ink-soft transition-colors hover:border-ink disabled:opacity-70",
-              )}
-            >
-              {pending && choice === "decline" ? "Declining…" : "Decline (test a failed payment)"}
-            </button>
-          </div>
+        <div className="grid gap-3">
+          <button
+            type="button"
+            onClick={() => respond("approve")}
+            disabled={pending || paidInApp}
+            className="flex h-14 items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-paper transition-[background-color,transform] duration-200 ease-glide hover:bg-ink-soft active:scale-[0.98] disabled:opacity-70"
+          >
+            {pending && choice === "approve" ? "Approving…" : "Approve test payment"}
+          </button>
+          <button
+            type="button"
+            onClick={() => respond("decline")}
+            disabled={pending || paidInApp}
+            className="flex h-12 items-center justify-center rounded-full border border-ink/15 text-[15px] font-semibold text-ink-soft transition-colors hover:border-ink hover:text-ink disabled:opacity-70"
+          >
+            {pending && choice === "decline" ? "Declining…" : "Decline (test a failed payment)"}
+          </button>
         </div>
       </div>
-      <p className="mt-4 text-center text-[13px] text-muted">
+
+      <dl className="mt-8 divide-y divide-ink/10 border-y border-ink/10 text-[14px]">
+        <div className="flex justify-between gap-4 py-3">
+          <dt className="text-muted">Reference</dt>
+          <dd className="font-medium tabular-nums">{id}</dd>
+        </div>
+        <div className="flex justify-between gap-4 py-3">
+          <dt className="text-muted">Method</dt>
+          <dd className="font-medium">{PAYMENT_OPTIONS[payment].label}</dd>
+        </div>
+      </dl>
+      <p className="mt-4 text-[13px] text-muted">
         This page stands in for the payment provider&rsquo;s secure page. No money moves, and no card details are asked for.
       </p>
     </div>

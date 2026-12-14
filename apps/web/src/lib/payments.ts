@@ -1,14 +1,19 @@
 /**
- * The one payment interface. Providers (PayFast, Yoco, later Payflex) plug in here; whichever is
- * configured, an order is marked paid only by recordPayment, called from a verified server-side
- * notification, never from a shopper's browser.
+ * The one payment interface. PayFast is the provider (decided 2026-12-13); an order is marked paid
+ * only by recordPayment, called from a verified server-side notification, never from a shopper's
+ * browser.
  *
- * Until a real provider is connected, PAYMENT_PROVIDER=mock enables a test gateway page. It is
- * refused on Vercel production, so it can never ship as a back door.
+ * PAYMENT_PROVIDER picks it:
+ * - "payfast": PayFast, in the mode PAYFAST_MODE names. Its sandbox pays with a fake wallet anyone
+ *   can use, so on Vercel production it also needs PAYFAST_SANDBOX_ON_PRODUCTION=until-launch, set
+ *   only while the site takes no real orders. Launch removes it and switches to live.
+ * - "mock": the test gateway page, for local development only. Refused on Vercel production, so
+ *   it can never ship as a back door.
  */
+import { type PayfastConfig, readPayfastConfig } from "@alert/payments/payfast";
 import { serviceDb } from "./supabase-service";
 
-export type ProviderId = "mock" | "payfast" | "yoco" | "payflex";
+export type ProviderId = "mock" | "payfast";
 
 export function activeProvider(): ProviderId | null {
   const configured = process.env.PAYMENT_PROVIDER;
@@ -16,11 +21,54 @@ export function activeProvider(): ProviderId | null {
     if (process.env.VERCEL_ENV === "production") throw new Error("The mock payment gateway can't run in production");
     return "mock";
   }
+  if (configured === "payfast") {
+    payfastConfig();
+    return "payfast";
+  }
   return null;
 }
 
+/** True when no real money can move: the test gateway, or PayFast's sandbox. Checkout says so. */
+export function paymentsAreTest(): boolean {
+  const provider = activeProvider();
+  return provider === "mock" || (provider === "payfast" && payfastConfig().mode === "sandbox");
+}
+
+/** PayFast's settings, checked. Throws if PayFast isn't fully and safely configured. */
+export function payfastConfig(): PayfastConfig {
+  const config = readPayfastConfig(process.env);
+  if (
+    config.mode === "sandbox" &&
+    process.env.VERCEL_ENV === "production" &&
+    process.env.PAYFAST_SANDBOX_ON_PRODUCTION !== "until-launch"
+  ) {
+    throw new Error("The PayFast sandbox can't run on production without PAYFAST_SANDBOX_ON_PRODUCTION=until-launch");
+  }
+  return config;
+}
+
+/**
+ * Where PayFast posts its notifications: an absolute URL that reaches this server from the
+ * internet. On Vercel it's this deployment; on a dev machine, the tunnel (see scripts/payfast-tunnel.mjs).
+ */
+export function payfastNotifyUrl(): string {
+  const configured = process.env.PAYFAST_NOTIFY_URL;
+  if (configured) {
+    const url = new URL(configured);
+    if (url.protocol !== "https:" || url.pathname !== "/api/v1/payments/payfast/notify") {
+      throw new Error("PAYFAST_NOTIFY_URL must be https and end in /api/v1/payments/payfast/notify");
+    }
+    return url.toString();
+  }
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL && process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL
+    : process.env.VERCEL_URL;
+  if (!host) throw new Error("PAYFAST_NOTIFY_URL is not set");
+  return `https://${host}/api/v1/payments/payfast/notify`;
+}
+
 export type PaymentRecord =
-  | { status: string; replayed?: boolean; mismatch?: boolean; shortfall?: boolean }
+  | { status: string; replayed?: boolean; mismatch?: boolean; shortfall?: boolean; refund_due?: boolean }
   | { error: string };
 
 /**
@@ -44,4 +92,39 @@ export async function recordPayment(input: {
   });
   if (error) return { error: error.message };
   return data as PaymentRecord;
+}
+
+/**
+ * Keeps every provider notification, accepted or not, so each payment can be traced. Never
+ * throws: a logging failure must not lose a payment that was already recorded.
+ */
+export async function logPaymentNotification(entry: {
+  provider: "payfast";
+  sourceIp: string | null;
+  verdict: "recorded" | "rejected" | "failed";
+  reason?: string;
+  orderRef?: string;
+  providerRef?: string;
+  fields: Record<string, string>;
+}): Promise<void> {
+  try {
+    await insertNotification(entry);
+  } catch (error) {
+    console.error("payment notification not logged:", (error as Error).message, entry.verdict, entry.reason ?? "");
+  }
+}
+
+async function insertNotification(entry: Parameters<typeof logPaymentNotification>[0]): Promise<void> {
+  const { error } = await serviceDb()
+    .from("payment_notifications")
+    .insert({
+      provider: entry.provider,
+      source_ip: entry.sourceIp && /^[0-9a-f:.]{2,45}$/i.test(entry.sourceIp) ? entry.sourceIp : null,
+      verdict: entry.verdict,
+      reason: entry.reason?.slice(0, 200) ?? null,
+      order_ref: entry.orderRef?.slice(0, 100) ?? null,
+      provider_ref: entry.providerRef?.slice(0, 120) ?? null,
+      fields: entry.fields,
+    });
+  if (error) console.error("payment notification not logged:", error.code, entry.verdict, entry.reason ?? "");
 }

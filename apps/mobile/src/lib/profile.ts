@@ -2,6 +2,7 @@
  * The signed-in shopper's profile (name, mobile, marketing consent), read and saved as them: Row
  * Level Security limits both to their own row. Guests have no profile.
  */
+import { toE164Phone } from "@alert/core/orders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccount } from "./account";
 import { db } from "./supabase";
@@ -35,14 +36,6 @@ export function useProfile() {
   });
 }
 
-/** "+27821234567" from "082 123 4567"; null if it isn't a South African mobile number. */
-export function normalisePhone(input: string): string | null {
-  const digits = input.replace(/[\s()-]/g, "");
-  if (/^0[1-8]\d{8}$/.test(digits)) return `+27${digits.slice(1)}`;
-  if (/^\+27[1-8]\d{8}$/.test(digits)) return digits;
-  return null;
-}
-
 export function useSaveProfile() {
   const { account } = useAccount();
   const client = useQueryClient();
@@ -51,7 +44,7 @@ export function useSaveProfile() {
       if (!account) throw new Error("Sign in first.");
       const name = input.fullName.trim();
       if (name && (name.length < 2 || name.length > 60)) throw new Error("Your name should be 2 to 60 characters.");
-      const phone = input.phone.trim() ? normalisePhone(input.phone) : null;
+      const phone = input.phone.trim() ? toE164Phone(input.phone) : null;
       if (input.phone.trim() && !phone) throw new Error("Enter a South African mobile number, e.g. 082 123 4567.");
       const { error } = await db.from("profiles").upsert({
         user_id: account.id,

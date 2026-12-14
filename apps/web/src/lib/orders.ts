@@ -49,7 +49,7 @@ function toOrder(row: Row): ShopperOrder {
     channel: row.channel === "app" ? "app" : "web",
     placedAt: new Date(row.created_at).toISOString(),
     method: row.fulfilment === "collect" ? "collect" : "courier",
-    payment: row.payment_method === "eft" ? "eft" : "card",
+    payment: row.payment_method === "payfast" ? "payfast" : row.payment_method === "eft" ? "eft" : "card",
     contact: { name: contact.name ?? "", phone: contact.phone ?? "", ...(contact.email ? { email: contact.email } : {}) },
     ...(address.success ? { address: address.data } : {}),
     lines: [...row.order_lines]

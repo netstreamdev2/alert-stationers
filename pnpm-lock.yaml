@@ -387,6 +387,9 @@ importers:
       '@alert/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@alert/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       '@alert/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
@@ -487,6 +490,18 @@ importers:
       postgres:
         specifier: ^4.2.0
         version: 4.2.0
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.4))
+
+  packages/payments:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
       typescript:
         specifier: ^5
         version: 5.9.3

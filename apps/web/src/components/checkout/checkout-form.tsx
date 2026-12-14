@@ -4,6 +4,7 @@
 import type { PricedLine } from "@alert/core";
 import { formatRand } from "@alert/core/money";
 import {
+  CHECKOUT_PAYMENT_METHODS,
   DELIVERY_OPTIONS,
   PAYMENT_OPTIONS,
   SA_PROVINCES,
@@ -26,11 +27,25 @@ export const DEMO_DETAILS = {
 
 const emptyAddress = { street: "", suburb: "", city: "", province: "Gauteng" as string, postalCode: "" };
 
-export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; subtotalCents: number }) {
+export function CheckoutForm({
+  lines,
+  subtotalCents,
+  email,
+  saved,
+  testMode,
+}: {
+  lines: PricedLine[];
+  subtotalCents: number;
+  /** The signed-in account's email: order updates go there. Not editable here. */
+  email: string;
+  saved: { name: string; phone: string };
+  /** No real money can move (PayFast sandbox or the test gateway): say so, and offer demo details. */
+  testMode: boolean;
+}) {
   const router = useRouter();
   const [method, setMethod] = useState<FulfilmentMethod>("courier");
-  const [payment, setPayment] = useState<PaymentMethod>("card");
-  const [contact, setContact] = useState({ name: "", phone: "", email: "" });
+  const [payment, setPayment] = useState<PaymentMethod>("payfast");
+  const [contact, setContact] = useState(saved);
   const [address, setAddress] = useState(emptyAddress);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -59,22 +74,24 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
   }
 
   function fillDemo() {
-    setContact(DEMO_DETAILS.contact);
+    setContact({ name: DEMO_DETAILS.contact.name, phone: DEMO_DETAILS.contact.phone });
     setAddress(DEMO_DETAILS.address);
     setErrors({});
   }
 
   return (
-    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
-      <div className="space-y-10">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-tint-sky px-5 py-4">
-          <p className="text-[14px] text-ink-soft">Demo checkout: no real payment is taken.</p>
-          <button type="button" onClick={fillDemo} className="text-[14px] font-semibold text-pink underline-offset-4 hover:underline">
-            Use demo details
-          </button>
-        </div>
+    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+      <div className="space-y-5">
+        {testMode ? (
+          <div className="glass-strong flex flex-wrap items-center justify-between gap-3 rounded-tile px-5 py-4">
+            <p className="text-[14px] text-ink-soft">Test mode: payments go to a sandbox, so no real money moves.</p>
+            <button type="button" onClick={fillDemo} className="text-[14px] font-semibold text-pink underline-offset-4 hover:underline">
+              Use demo details
+            </button>
+          </div>
+        ) : null}
 
-        <section aria-labelledby="step-delivery">
+        <section className="glass rounded-card p-5 sm:p-7" aria-labelledby="step-delivery">
           <div id="step-delivery">
             <StepHeading n={1} title="Delivery or collection" />
           </div>
@@ -101,7 +118,7 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
           <p className="mt-2 text-[12px] text-muted">Demo delivery rates, not Alert Stationers&rsquo; final pricing.</p>
         </section>
 
-        <section aria-labelledby="step-details">
+        <section className="glass rounded-card p-5 sm:p-7" aria-labelledby="step-details">
           <div id="step-details">
             <StepHeading n={2} title="Your details" />
           </div>
@@ -112,14 +129,17 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
             <Field label="Mobile number" error={errors["contact.phone"]} hint="For delivery updates">
               {(p) => <input {...p} className={inputClass} type="tel" autoComplete="tel" inputMode="tel" placeholder="082 123 4567" value={contact.phone} onChange={(e) => setContact({ ...contact, phone: e.target.value })} />}
             </Field>
-            <Field label="Email (optional)" error={errors["contact.email"]}>
-              {(p) => <input {...p} className={inputClass} type="email" autoComplete="email" value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} />}
-            </Field>
+            <div className="sm:self-end sm:pb-3">
+              <p className="text-[13px] font-semibold">Email</p>
+              <p className="mt-1.5 truncate text-[15px] text-ink-soft" title={email}>
+                {email}
+              </p>
+            </div>
           </div>
         </section>
 
         {method === "courier" ? (
-          <section aria-labelledby="step-address">
+          <section className="glass rounded-card p-5 sm:p-7" aria-labelledby="step-address">
             <div id="step-address">
               <StepHeading n={3} title="Delivery address" />
             </div>
@@ -149,12 +169,12 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
           </section>
         ) : null}
 
-        <section aria-labelledby="step-payment">
+        <section className="glass rounded-card p-5 sm:p-7" aria-labelledby="step-payment">
           <div id="step-payment">
             <StepHeading n={method === "courier" ? 4 : 3} title="Payment" />
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {(Object.keys(PAYMENT_OPTIONS) as PaymentMethod[]).map((key) => (
+            {CHECKOUT_PAYMENT_METHODS.map((key) => (
               <ChoiceCard
                 key={key}
                 name="payment"
@@ -174,8 +194,8 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
       </div>
 
       <aside aria-labelledby="summary-title" className="lg:sticky lg:top-28 lg:self-start">
-        <div className="rounded-card border border-line bg-surface p-6">
-          <h2 id="summary-title" className="type-display text-[1.375rem] font-extrabold">
+        <div className="glass rounded-card p-6 sm:p-7">
+          <h2 id="summary-title" className="text-[17px] font-semibold">
             Order summary
           </h2>
           <ul className="mt-4 max-h-64 space-y-2.5 overflow-y-auto pr-1 text-[14px]">
@@ -190,7 +210,7 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
               </li>
             ))}
           </ul>
-          <dl className="mt-5 space-y-2.5 border-t border-line pt-5 text-[15px]">
+          <dl className="mt-5 space-y-2.5 border-t border-ink/10 pt-5 text-[15px]">
             <div className="flex justify-between">
               <dt className="text-ink-soft">Subtotal</dt>
               <dd className="tabular-nums">{formatRand(subtotalCents)}</dd>
@@ -200,15 +220,15 @@ export function CheckoutForm({ lines, subtotalCents }: { lines: PricedLine[]; su
               <dd className="tabular-nums">{delivery === 0 ? "Free" : formatRand(delivery)}</dd>
             </div>
           </dl>
-          <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4">
+          <div className="mt-4 flex items-baseline justify-between border-t border-ink/10 pt-4">
             <p className="font-semibold">Total</p>
-            <p className="text-[1.5rem] font-bold tabular-nums">{formatRand(total)}</p>
+            <p className="type-display text-[2rem] font-extrabold leading-none tabular-nums">{formatRand(total)}</p>
           </div>
           <p className="mt-1 text-right text-[12px] text-muted">Includes VAT of {formatRand(vatIncludedCents(total))}</p>
           <button
             type="submit"
             disabled={pending}
-            className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-paper transition-colors hover:bg-ink-soft disabled:opacity-70"
+            className="mt-6 flex h-14 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-paper transition-[background-color,transform] duration-200 ease-glide hover:bg-ink-soft active:scale-[0.98] disabled:opacity-70"
           >
             {pending ? "Placing your order…" : `Continue to payment · ${formatRand(total)}`}
           </button>

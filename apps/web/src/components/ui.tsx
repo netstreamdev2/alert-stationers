@@ -159,3 +159,18 @@ export function SectionHeading({
     </div>
   );
 }
+
+/**
+ * A soft wash of brand tints behind a page, for frosted-glass panels to blur. Static (nothing
+ * moves), decorative only, and the tints have their own dark-mode values.
+ */
+export function Ambient({ className }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 top-0 -z-10 h-[46rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]", className)}>
+      <span className="absolute -left-32 -top-24 size-[34rem] rounded-full bg-tint-blush opacity-45 blur-3xl" />
+      <span className="absolute right-[-8rem] top-10 size-[30rem] rounded-full bg-tint-sky opacity-45 blur-3xl" />
+      <span className="absolute left-1/3 top-64 size-[26rem] rounded-full bg-tint-butter opacity-35 blur-3xl" />
+      <span className="absolute right-1/4 top-[26rem] size-[18rem] rounded-full bg-pink-tint opacity-30 blur-3xl" />
+    </div>
+  );
+}

@@ -12,6 +12,7 @@
     "./pricing": "./src/catalogue/pricing.ts",
     "./public": "./src/catalogue/public-schema.ts",
     "./orders": "./src/orders.ts",
+    "./policies": "./src/policies.ts",
     "./catalogue": "./src/catalogue/catalogue.ts"
   },
   "scripts": {

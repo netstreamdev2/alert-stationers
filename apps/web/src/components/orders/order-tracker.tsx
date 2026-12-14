@@ -3,20 +3,9 @@
 import { DEMO_STEP_MS, orderProgress, STATUS_LABELS, type Order } from "@alert/core/orders";
 import { CheckIcon, PulseIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
+import { ORDER_HEADLINES } from "./headlines";
 import { useNow } from "@/lib/use-now";
 
-const HEADLINES: Record<string, string> = {
-  "awaiting-payment": "Waiting for payment",
-  "payment-failed": "Payment declined",
-  cancelled: "This order was cancelled",
-  paid: "We've got your order",
-  packed: "Packed and ready",
-  shipped: "With the courier",
-  "out-for-delivery": "Out for delivery today",
-  delivered: "Delivered",
-  ready: "Ready for collection",
-  collected: "Collected. Enjoy!",
-};
 
 /** "14:05", in SA time. */
 function timeSA(iso: string): string {
@@ -25,7 +14,14 @@ function timeSA(iso: string): string {
 }
 
 /** Live order timeline: moves on its own (demo speed) and when staff advance the order. */
-export function OrderTracker({ order }: { order: Pick<Order, "method" | "paidAt" | "failedAt" | "cancelledAt" | "advances" | "placedAt" | "status" | "history"> }) {
+export function OrderTracker({
+  order,
+  headingAs: Heading = "h2",
+}: {
+  order: Pick<Order, "method" | "paidAt" | "failedAt" | "cancelledAt" | "advances" | "placedAt" | "status" | "history">;
+  /** The order page makes the headline its <h1>. */
+  headingAs?: "h1" | "h2";
+}) {
   const now = useNow();
   // Before the clock starts (server render), show the order as it was when placed.
   const progress = orderProgress(order, now || Date.parse(order.paidAt ?? order.placedAt));
@@ -37,7 +33,7 @@ export function OrderTracker({ order }: { order: Pick<Order, "method" | "paidAt"
         {moving ? <PulseIcon className="pulse-line size-5" strokeWidth={2} /> : null}
         {STATUS_LABELS[progress.status]}
       </p>
-      <h2 className="type-display mt-2 text-[2rem] font-extrabold leading-tight sm:text-[2.5rem]">{HEADLINES[progress.status]}</h2>
+      <Heading className="type-display mt-2 text-[1.75rem] font-extrabold leading-tight sm:text-[2.5rem]">{ORDER_HEADLINES[progress.status]}</Heading>
 
       {progress.steps.some((s) => s.done) || order.paidAt ? (
         <ol className="mt-8" aria-label="Order progress">

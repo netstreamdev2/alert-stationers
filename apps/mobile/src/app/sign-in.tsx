@@ -4,10 +4,11 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "re
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Label, ScreenHeader } from "@/components/chrome";
 import { Field } from "@/components/field";
+import { SocialSignIn } from "@/components/social-sign-in";
 import { Press } from "@/components/press";
 import { Text } from "@/components/text";
-import { startSignIn, useFinishSignIn, type PendingSignIn } from "@/lib/account";
-import { space } from "@/theme";
+import { startSignIn, useFinishSignIn, useGoogleSignIn, type PendingSignIn } from "@/lib/account";
+import { space, useColors } from "@/theme";
 
 /** Where to go after signing in: only screens in this app. */
 const APP_PATHS = new Set(["/checkout", "/account", "/bag", "/wishlist"]);
@@ -17,6 +18,8 @@ export default function SignIn() {
   const params = useLocalSearchParams<{ next?: string }>();
   const next = params.next && APP_PATHS.has(params.next) ? params.next : "/account";
   const finish = useFinishSignIn();
+  const googleSignIn = useGoogleSignIn();
+  const c = useColors();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [pending, setPending] = useState<PendingSignIn | null>(null);
@@ -30,6 +33,15 @@ export default function SignIn() {
     setBusy(false);
     if (result.ok) setPending(result.value);
     else setError(result.error);
+  }
+
+  async function google() {
+    setBusy(true);
+    setError(null);
+    const result = await googleSignIn();
+    setBusy(false);
+    if (result.ok) router.dismissTo(next as "/checkout");
+    else if (result.error) setError(result.error);
   }
 
   async function verify() {
@@ -53,11 +65,11 @@ export default function SignIn() {
         <Text size="hero" weight="extrabold" display accessibilityRole="header">
           Sign in{" "}
           <Text accent size="hero" color="pink">
-            with a code.
+            in a tap.
           </Text>
         </Text>
         <Text size="bodyLg" color="inkSoft">
-          No password to remember. We email you a code; it signs you in, or creates your account if you&rsquo;re new. Your bag comes with you.
+          No password to remember. We&rsquo;ll email you a code once, and you stay signed in on this phone until you sign out. Your bag comes with you.
         </Text>
 
         {pending ? (
@@ -96,6 +108,14 @@ export default function SignIn() {
           </View>
         ) : (
           <View style={styles.form}>
+            <SocialSignIn onGoogle={() => void google()} busy={busy} />
+            <View style={styles.or} accessible={false} importantForAccessibility="no-hide-descendants">
+              <View style={[styles.rule, { backgroundColor: c.line }]} />
+              <Text size="caption" weight="semibold" color="muted">
+                OR
+              </Text>
+              <View style={[styles.rule, { backgroundColor: c.line }]} />
+            </View>
             <Field
               label="Email"
               value={email}
@@ -123,4 +143,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: space[5], gap: space[3] },
   form: { marginTop: space[4], gap: space[4] },
   link: { alignSelf: "center", paddingVertical: space[2] },
+  or: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  rule: { flex: 1, height: StyleSheet.hairlineWidth },
 });

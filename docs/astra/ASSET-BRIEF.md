@@ -293,6 +293,22 @@ Each slide fills the top ~60% of the screen. As the user swipes, layers move at 
 | `onboarding-04-delivery` | Delivered, picked up, or collected | Parcel on a dotted route linking a house, a locker and the store front |
 | `onboarding-05-business` (optional) | Order for your office, on account | Tidy desk with stacked supply boxes and an invoice |
 
+### 7.3 Mascot (new, 2026-12-14)
+The store needs a character with some fun in it: the footer, empty states and the app's welcome screen will use it. Think of a friendly, hand-drawn stationery character in the spirit of a vintage cartoon sticker, drawn with a confident ink line and only a few flat fills.
+
+- **Who:** one character built from a stationery object: a pencil, an eraser or a sticky-note pad, with a face, small arms and legs. Propose **three options** in Phase 1, one sketch each; the client picks one.
+- **Personality:** cheerful, a bit cheeky, ready for school. Never babyish and never sarcastic.
+- **Style:** ink outline (the `ink` token) with flat fills from the brand palette (dark pink, paper, one tint). Simple texture is fine (a few hatch lines or dots); no gradients, no shadow filters.
+- **Poses needed for the chosen character** (transparent SVG, 600×600 artboard, plus a `-dark` version that reads on ink):
+  | File | Pose | Used in |
+  |---|---|---|
+  | `mascot-wave` | Waving, standing | Website footer, next to the wordmark |
+  | `mascot-peace` | Peace sign, walking | App welcome screen |
+  | `mascot-point` | Pointing to one side | Empty bag, empty search |
+  | `mascot-cheer` | Both arms up | Order placed |
+- **Must read at 64px** (the footer on phones) and look good at 240px.
+- **Never** put text in the artwork, and never combine the mascot with the logo badge into one image: they stand side by side.
+
 ---
 
 ## 8. Decorative brand elements (`brand/decor/`)

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { ChevronRightIcon, CloseIcon, MenuIcon } from "@/components/icons";
-import { accountLinks, featureLinks, type NavLink } from "./nav-links";
+import { featureLinks, type NavLink } from "./nav-links";
 
 /**
  * Mobile menu as a native modal <dialog>: focus trapping, Escape to close and an
@@ -77,17 +77,14 @@ export function MobileNav({ aisleLinks }: { aisleLinks: NavLink[] }) {
               ))}
             </ul>
 
-            <p className="eyebrow mt-8 text-muted">Your account</p>
-            <ul className="mt-2 divide-y divide-line">
-              {accountLinks.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} onClick={close} className="flex items-center justify-between py-3.5 text-[17px] font-semibold">
-                    {link.label}
-                    <ChevronRightIcon className="size-5 text-muted" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {/* One way in: the account area has its own tabs and sidebar, so the menu doesn't repeat them. */}
+            <Link href="/account" onClick={close} className="mt-8 flex items-center justify-between gap-4 border-y border-line py-4">
+              <span>
+                <span className="block text-[17px] font-semibold">Your account</span>
+                <span className="block text-[13px] text-muted">Orders, returns, settings and help</span>
+              </span>
+              <ChevronRightIcon className="size-5 shrink-0 text-muted" />
+            </Link>
           </nav>
         </div>
       </dialog>

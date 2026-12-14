@@ -490,6 +490,43 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_notifications: {
+        Row: {
+          fields: NonNullable<Json>
+          id: number
+          order_ref: string | null
+          provider: string
+          provider_ref: string | null
+          reason: string | null
+          received_at: string
+          source_ip: unknown
+          verdict: string
+        }
+        ComputedFields: never
+        Insert: {
+          fields?: NonNullable<Json>
+          id?: never
+          order_ref?: string | null
+          provider: string
+          provider_ref?: string | null
+          reason?: string | null
+          received_at?: string
+          source_ip?: unknown
+          verdict: string
+        }
+        Update: {
+          fields?: NonNullable<Json>
+          id?: never
+          order_ref?: string | null
+          provider?: string
+          provider_ref?: string | null
+          reason?: string | null
+          received_at?: string
+          source_ip?: unknown
+          verdict?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount_cents: number

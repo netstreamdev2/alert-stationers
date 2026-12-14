@@ -10,7 +10,7 @@ import { flyToBag } from "@/lib/fly-to-bag";
  * Two looks, one behaviour:
  * - "full": the product page's big pill. A pink fill sweeps across while it adds,
  *   then it turns pink with a drawn tick.
- * - "quick": the round "+" set into a product tile's notch.
+ * - "quick": the frosted bar along the bottom of a product tile.
  * On success the picture flies into the header bag (any [data-fly-source] inside the
  * nearest [data-fly-scope]).
  */
@@ -37,7 +37,11 @@ export function AddToBagButton({
     const scope = event.currentTarget.closest("[data-fly-scope]");
     setError(null);
     startTransition(async () => {
-      const result = await addToBag({ slug, ...(option ? { option } : {}), qty });
+      const result = await addToBag({
+        slug,
+        ...(option ? { option } : {}),
+        qty,
+      });
       if (!result.ok) {
         setError(result.error);
         window.setTimeout(() => setError(null), 3200);
@@ -55,26 +59,43 @@ export function AddToBagButton({
   }
 
   if (variant === "quick") {
+    // A frosted bar along the bottom of a product tile. Problems show in the bar itself, so they're
+    // never clipped by a scrolling shelf.
     return (
-      <div className="relative">
+      <div className="w-full">
         <button
           type="button"
           onClick={add}
           disabled={disabled || pending}
           aria-label={`Add ${name} to bag`}
           className={cn(
-            "inline-flex size-10 items-center justify-center rounded-full ring-[6px] ring-paper transition-[background-color,color,transform] duration-200 ease-snap active:scale-90",
-            added ? "bg-brand text-on-brand" : "bg-pink-tint text-pink hover:bg-brand hover:text-on-brand",
-            pending && "animate-pulse",
+            "flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition-[background-color,color,transform] duration-200 ease-snap active:scale-[0.97]",
+            added
+              ? "bg-brand text-on-brand"
+              : error
+                ? "glass-strong text-warning"
+                : "glass-strong text-ink hover:bg-ink hover:text-paper",
           )}
         >
-          {added ? <CheckIcon className="check-draw size-5" strokeWidth={2.5} /> : <PlusIcon className="size-5" strokeWidth={2.25} />}
+          {added ? (
+            <>
+              <CheckIcon className="check-draw size-[18px]" strokeWidth={2.5} />
+              Added
+            </>
+          ) : error ? (
+            <span className="truncate px-3 text-[12px]">{error}</span>
+          ) : pending ? (
+            "Adding…"
+          ) : (
+            <>
+              <PlusIcon className="size-[18px]" strokeWidth={2.25} />
+              Add to bag
+            </>
+          )}
         </button>
-        {error ? (
-          <p role="alert" className="absolute right-0 top-full z-10 mt-3 w-52 rounded-xl bg-ink px-3 py-2 text-[12px] font-medium text-paper shadow-lift">
-            {error}
-          </p>
-        ) : null}
+        <span role="status" className="sr-only">
+          {error ?? (added ? `${name} is in your bag.` : "")}
+        </span>
       </div>
     );
   }
@@ -88,7 +109,11 @@ export function AddToBagButton({
         data-pending={pending || undefined}
         className={cn(
           "add-btn relative isolate flex h-14 w-full items-center justify-center gap-2.5 overflow-hidden rounded-full text-[16px] font-semibold transition-colors duration-300 active:scale-[0.99]",
-          disabled ? "cursor-not-allowed bg-line text-muted" : added ? "bg-brand text-on-brand" : "bg-ink text-paper hover:bg-ink-soft",
+          disabled
+            ? "cursor-not-allowed bg-line text-muted"
+            : added
+              ? "bg-brand text-on-brand"
+              : "bg-ink text-paper hover:bg-ink-soft",
         )}
       >
         <span aria-hidden="true" className="add-sweep" />
@@ -102,11 +127,22 @@ export function AddToBagButton({
         ) : (
           <>
             <BagIcon className="size-5" />
-            {disabled ? "Sold out" : qty > 1 ? `Add ${qty} to bag` : "Add to bag"}
+            {disabled
+              ? "Sold out"
+              : qty > 1
+                ? `Add ${qty} to bag`
+                : "Add to bag"}
           </>
         )}
       </button>
-      <p role="status" aria-live="polite" className={cn("mt-2 min-h-5 text-[13px]", error ? "text-error" : "text-muted")}>
+      <p
+        role="status"
+        aria-live="polite"
+        className={cn(
+          "mt-2 min-h-5 text-[13px]",
+          error ? "text-error" : "text-muted",
+        )}
+      >
         {error ?? (added ? `${name} is in your bag.` : "")}
       </p>
     </div>

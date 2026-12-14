@@ -15,8 +15,3 @@ export const featureLinks: NavLink[] = [
   { href: "/specials", label: "Specials" },
   { href: "/school-lists", label: "School lists" },
 ];
-
-export const accountLinks: NavLink[] = [
-  { href: "/wishlist", label: "Wishlist" },
-  { href: "/account/orders", label: "Orders" },
-];

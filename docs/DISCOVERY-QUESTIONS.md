@@ -90,3 +90,32 @@ Part A is for us. Part B is for Alert Stationers.
 | B29 | Launch | Have they registered an Information Officer under POPIA? | Legal requirement, and named in the privacy policy. |
 | B30 | Blocker | **Apple Developer and Google Play accounts in the company's name.** | Apple needs a D-U-N-S number, which can take weeks. **Start now.** |
 | B31 | Design | May we use the product photos and descriptions from their current website, or their suppliers' image packs, for the POC and the launch? | Real products make the demo far more convincing than generated ones, and they presumably already have the rights to those images. We'd never take them without permission. |
+
+---
+
+## Answers from the client meeting (2026-12-13)
+- **B21:** PayFast only. No Yoco, no separate Payflex integration (Payflex and MoreTyme run inside PayFast). Still open: do they already have a live PayFast merchant account, and which methods should be enabled?
+- **B22:** The Courier Guy for delivery, plus collection from a store the shopper chooses. Still open: see C1–C8.
+- **B15:** Yes, they have business customers who order in bulk and pay later in instalments. Still open: see C9–C14.
+
+- **Sage (2026-12-14):** no Sage integration. Products come in through an **Excel bulk import** we provide a template for (to build later). Business accounts keep their own ledger on our platform.
+
+The plan for all of this: `docs/PAYMENTS-DELIVERY-PLAN.md`.
+
+## Part C: Follow-up questions for Alert Stationers
+| # | Tag | Question | Why it matters |
+|---|---|---|---|
+| C1 | Blocker | Do they already have a PayFast merchant account (the current site may use one)? Which payment methods do they want: card, Instant EFT, Capitec Pay, Apple/Google/Samsung Pay, SnapScan, Zapper, Payflex, MoreTyme, Mobicred…? | Each method is enabled on their account and has its own fee. |
+| C2 | Launch | Refund policy, and which staff may issue refunds? | Refunds go out through PayFast from the admin, so permissions must match their policy. |
+| C3 | Blocker | Do they have a Courier Guy business account? Account number and terms? | Production API keys come with the account. |
+| C4 | Blocker | Which store(s) dispatch courier orders, from what address, and on which days and times does the courier collect? | Rates and bookings need the collection address. |
+| C5 | Blocker | Delivery pricing: charge the live courier rate (plus a markup?), or a fixed price table (flat, by zone)? Free delivery above an amount? Insurance on parcels? | The server prices delivery from this rule. |
+| C6 | Blocker | Does Sage hold product weights and sizes? What box sizes do they pack into? | Courier rates are worked out from parcel weight and size. |
+| C7 | Blocker | Which stores offer collection, with addresses and opening hours? Does each store fulfil from its own shelf stock, or is stock sent from a central store? | Decides where stock is held for a collection order, and how fast in-store sales must sync from Sage. |
+| C8 | Launch | How long do they hold an uncollected order, and what ID do they check at collection? | The collection flow and auto-cancel rules. |
+| C9 | Blocker | How many business (account) customers? What payment terms (30 or 60 days)? | Sizes the business-account feature. |
+| C10 | Blocker | ~~Do credit limits and balances live in Sage?~~ Answered 2026-12-14: no Sage. Where do they track business customers' balances today (spreadsheet, accounting package)? | We build the ledger; we need their current balances to start it. |
+| C11 | Design | Do business customers get their own prices or quotes? | Price lists for specific customers are a separate piece of work. |
+| C12 | Design | Do business orders need a PO number, or approval by a manager at the customer's company? | Approval workflow and order fields. |
+| C13 | Design | How do business customers pay today (EFT, debit order)? Would they pay statements online through PayFast? | Paying against a statement, and reconciling payments. |
+| C14 | Launch | May goods on account go only to the company's registered addresses? | A strong protection against a hijacked business login ordering goods to another address. |

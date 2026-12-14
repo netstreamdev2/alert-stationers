@@ -22,7 +22,7 @@ export function lineImage(line: Order["lines"][number], catalogue: Catalogue): {
 export async function OrderLines({ order }: { order: Order }) {
   const catalogue = await getCatalogue();
   return (
-    <ul className="divide-y divide-line">
+    <ul className="divide-y divide-ink/10">
       {order.lines.map((line) => {
         const { src, tint } = lineImage(line, catalogue);
         return (
@@ -56,7 +56,7 @@ export function OrderTotals({ order }: { order: Order }) {
         <dt className="text-ink-soft">{order.method === "courier" ? "Delivery" : "Collection"}</dt>
         <dd className="tabular-nums">{order.deliveryCents === 0 ? "Free" : formatRand(order.deliveryCents)}</dd>
       </div>
-      <div className="flex justify-between border-t border-line pt-3 text-[16px] font-bold">
+      <div className="flex justify-between border-t border-ink/10 pt-3 text-[16px] font-bold">
         <dt>Total</dt>
         <dd className="tabular-nums">{formatRand(order.totalCents)}</dd>
       </div>
@@ -67,10 +67,10 @@ export function OrderTotals({ order }: { order: Order }) {
 
 export function OrderFacts({ order }: { order: Order }) {
   return (
-    <dl className="grid grid-cols-1 gap-5 text-[14px] sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-6 text-[14px] sm:grid-cols-2">
       <div>
-        <dt className="text-muted">{order.method === "courier" ? "Delivering to" : "Collecting"}</dt>
-        <dd className="mt-1 font-medium leading-relaxed">
+        <dt className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-pink">{order.method === "courier" ? "Delivering to" : "Collecting"}</dt>
+        <dd className="mt-2 font-medium leading-relaxed">
           {order.contact.name}
           <br />
           {order.address ? (
@@ -85,11 +85,11 @@ export function OrderFacts({ order }: { order: Order }) {
         </dd>
       </div>
       <div>
-        <dt className="text-muted">Details</dt>
-        <dd className="mt-1 font-medium leading-relaxed">
+        <dt className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-pink">Details</dt>
+        <dd className="mt-2 font-medium leading-relaxed">
           {DELIVERY_OPTIONS[order.method].label}
           <br />
-          Paid by {PAYMENT_OPTIONS[order.payment].label.toLowerCase()}
+          Paid {PAYMENT_OPTIONS[order.payment].paidVia}
           <br />
           Placed {dateTimeSA(order.placedAt)} on the {order.channel === "app" ? "app" : "website"}
         </dd>

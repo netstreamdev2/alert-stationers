@@ -3,8 +3,13 @@
  * password and no forced MFA. A guest with a new email is upgraded in place (their bag stays
  * theirs); a guest signing in to an existing account carries their bag across with a one-time
  * hand-off token. Messages never reveal whether an email has an account.
+ *
+ * Or Google (useGoogleSignIn): no code. Either way the session stays in the keystore until the
+ * shopper signs out.
  */
 import { useQueryClient } from "@tanstack/react-query";
+import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { db } from "./supabase";
 
@@ -73,6 +78,39 @@ export function useFinishSignIn() {
     if (data.user) await db.from("profiles").upsert({ user_id: data.user.id }, { onConflict: "user_id", ignoreDuplicates: true });
     await client.invalidateQueries();
     return { ok: true, value: null };
+  };
+}
+
+const GOOGLE_FAILED = "Google sign-in didn't finish. Try again, or use your email.";
+
+/**
+ * Google sign-in through Supabase, in a secure browser tab. Google sends back a one-time code on
+ * this app's own link; with PKCE it's useless to anyone without this app's verifier. A guest's bag
+ * is handed across, as with email. Returns ok: false with a null error when the shopper cancels.
+ */
+export function useGoogleSignIn() {
+  const client = useQueryClient();
+  return async function google(): Promise<{ ok: true } | { ok: false; error: string | null }> {
+    // alertstationers://auth/callback in builds; exp://<dev machine>/--/auth/callback in Expo Go.
+    const redirectTo = Linking.createURL("auth/callback");
+    const { data: current } = await db.auth.getSession();
+    const handoff = current.session?.user.is_anonymous ? (await db.rpc("bag_handoff_create")).data : null;
+
+    const { data, error } = await db.auth.signInWithOAuth({ provider: "google", options: { redirectTo, skipBrowserRedirect: true } });
+    if (error || !data.url?.startsWith("https://")) return { ok: false, error: GOOGLE_FAILED };
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo, { createTask: false });
+    if (result.type !== "success") return { ok: false, error: null };
+    const code = Linking.parse(result.url).queryParams?.code;
+    if (typeof code !== "string" || code.length > 512) return { ok: false, error: GOOGLE_FAILED };
+
+    const { error: exchangeError } = await db.auth.exchangeCodeForSession(code);
+    if (exchangeError) return { ok: false, error: GOOGLE_FAILED };
+    if (typeof handoff === "string") await db.rpc("bag_handoff_claim", { p_token: handoff });
+    const { data: me } = await db.auth.getUser();
+    if (me.user) await db.from("profiles").upsert({ user_id: me.user.id }, { onConflict: "user_id", ignoreDuplicates: true });
+    await client.invalidateQueries();
+    return { ok: true };
   };
 }
 

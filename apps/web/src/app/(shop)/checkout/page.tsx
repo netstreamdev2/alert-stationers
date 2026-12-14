@@ -1,26 +1,29 @@
+import { toLocalPhone } from "@alert/core/orders";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
-import { Breadcrumbs, Label } from "@/components/ui";
+import { Ambient, Breadcrumbs } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 import { readBag } from "@/lib/bag-store";
 import { getCatalogue } from "@/lib/catalogue";
+import { paymentsAreTest } from "@/lib/payments";
+import { shopperDb } from "@/lib/shopper";
 
 export const metadata: Metadata = { title: "Checkout" };
 
 export default function CheckoutPage() {
   return (
-    <div className="shell pt-4">
-      <Breadcrumbs trail={[{ href: "/", label: "Home" }, { href: "/bag", label: "Bag" }, { label: "Checkout" }]} />
-      <Label className="mt-6">Checkout</Label>
-      <h1 className="type-display mt-3 text-[2.5rem] font-extrabold leading-none">
-        Almost <span className="type-accent text-pink">yours.</span>
-      </h1>
-      <div className="mt-8">
-        <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-card bg-line/50" />}>
-          <CheckoutContents />
-        </Suspense>
+    <div className="relative isolate">
+      <Ambient />
+      <div className="shell pt-6 lg:pt-10">
+        <Breadcrumbs trail={[{ href: "/", label: "Home" }, { href: "/bag", label: "Bag" }, { label: "Checkout" }]} />
+        <h1 className="type-display mt-4 text-[2.5rem] font-extrabold leading-none sm:text-[3rem]">Checkout</h1>
+        <div className="mt-8">
+          <Suspense fallback={<div aria-busy="true" className="glass h-96 animate-pulse rounded-card" />}>
+            <CheckoutContents />
+          </Suspense>
+        </div>
       </div>
     </div>
   );
@@ -28,9 +31,24 @@ export default function CheckoutPage() {
 
 async function CheckoutContents() {
   // Checkout needs an account, so every order can be tracked and returned. The bag comes along.
-  if (!(await currentAccount())) redirect("/sign-in?next=/checkout");
-  const [lines, catalogue] = await Promise.all([readBag(), getCatalogue()]);
+  const account = await currentAccount();
+  if (!account) redirect("/sign-in?next=/checkout");
+  const db = await shopperDb();
+  const [lines, catalogue, profile] = await Promise.all([
+    readBag(),
+    getCatalogue(),
+    db.from("profiles").select("full_name, phone").eq("user_id", account.id).maybeSingle(),
+  ]);
   const bag = catalogue.priceBag(lines, { held: true });
   if (bag.lines.length === 0) redirect("/bag");
-  return <CheckoutForm lines={bag.lines} subtotalCents={bag.subtotalCents} />;
+  // The email comes from the account; name and mobile from the last order (or account settings).
+  return (
+    <CheckoutForm
+      lines={bag.lines}
+      subtotalCents={bag.subtotalCents}
+      email={account.email}
+      testMode={paymentsAreTest()}
+      saved={{ name: profile.data?.full_name ?? "", phone: toLocalPhone(profile.data?.phone) }}
+    />
+  );
 }

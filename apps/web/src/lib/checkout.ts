@@ -2,9 +2,10 @@
  * Placing an order: one implementation for the website (cookie session) and the app (bearer
  * token). Re-confirms every hold, prices the bag from the database catalogue, and creates the order
  * through the server-only order_create, which refuses unless every line is still held for this
- * shopper. The client only ever says how and where to deliver.
+ * shopper. The client only ever says how and where to deliver. The email always comes from the
+ * signed-in account, never from the form.
  */
-import { checkoutSchema, deliveryFeeCents, fieldErrors, lineKey } from "@alert/core";
+import { CHECKOUT_PAYMENT_METHODS, checkoutSchema, deliveryFeeCents, fieldErrors, lineKey, toE164Phone } from "@alert/core";
 import { bagSnapshotSchema, describeRefreshNotice } from "@alert/db/bag";
 import type { Account } from "./account";
 import { getCatalogue } from "./catalogue";
@@ -16,6 +17,10 @@ export type PlaceOrderResult = { ok: true; number: string } | { ok: false; error
 export async function placeOrder(db: ShopperDb, account: Account, details: unknown, channel: "web" | "app"): Promise<PlaceOrderResult> {
   const parsed = checkoutSchema.safeParse(details);
   if (!parsed.success) return { ok: false, error: "Please check the highlighted details.", fields: fieldErrors(parsed.error) };
+  // Real orders are paid only the ways the store offers (the demo methods belong to the prototype).
+  if (!(CHECKOUT_PAYMENT_METHODS as readonly string[]).includes(parsed.data.payment)) {
+    return { ok: false, error: "Please choose how to pay.", fields: { payment: "Choose how to pay" } };
+  }
 
   // Re-hold everything first; if anything had to shrink, the shopper reviews the bag.
   const refreshed = await db.rpc("bag_refresh");
@@ -58,7 +63,7 @@ export async function placeOrder(db: ShopperDb, account: Account, details: unkno
     p_channel: channel,
     p_fulfilment: method,
     p_payment: payment,
-    p_contact: { name: contact.name, phone: contact.phone, email: contact.email || account.email },
+    p_contact: { name: contact.name, phone: contact.phone, email: account.email },
     p_address: method === "courier" && address ? address : null,
     p_lines: lines,
     p_delivery_cents: deliveryFeeCents(method, priced.subtotalCents),
@@ -67,6 +72,18 @@ export async function placeOrder(db: ShopperDb, account: Account, details: unkno
     return error.code === "PT409"
       ? { ok: false, error: "Your bag changed. Please check it, then try again." }
       : { ok: false, error: "We couldn't place your order. Nothing was charged. Please try again." };
+  }
+  // Fill in a name or mobile the profile doesn't have yet, so the next checkout is pre-filled. Never
+  // overwrite: an order can be for someone else, and the shopper's own details are theirs to change
+  // in Account settings. Written as the shopper (RLS: their own row). A failure never undoes the order.
+  const { data: saved } = await db.from("profiles").select("full_name, phone").eq("user_id", account.id).maybeSingle();
+  const fill = {
+    ...(!saved?.full_name ? { full_name: contact.name } : {}),
+    ...(!saved?.phone ? { phone: toE164Phone(contact.phone) } : {}),
+  };
+  if (Object.keys(fill).length > 0) {
+    const { error: profileError } = await db.from("profiles").upsert({ user_id: account.id, ...fill }, { onConflict: "user_id" });
+    if (profileError) console.error("checkout: profile not saved:", profileError.code ?? "-");
   }
   return { ok: true, number: (data as { number: string }).number };
 }

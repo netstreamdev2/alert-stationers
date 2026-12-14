@@ -1,4 +1,4 @@
-import { formatRand } from "@alert/core";
+import { formatRand } from "@alert/core/money";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -7,7 +7,8 @@ import { ChevronRightIcon } from "@/components/icons";
 import { dateTimeSA, lineImage } from "@/components/orders/order-details";
 import { getCatalogue } from "@/lib/catalogue";
 import { OrderStatusText } from "@/components/orders/order-status-text";
-import { Breadcrumbs, ButtonLink, Label } from "@/components/ui";
+import { AccountHeader, AccountLoading } from "@/components/account/account-page";
+import { ButtonLink } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { redirect } from "next/navigation";
 import { currentAccount } from "@/lib/account";
@@ -17,16 +18,18 @@ export const metadata: Metadata = { title: "Your orders", robots: { index: false
 
 export default function OrdersPage() {
   return (
-    <div className="shell pt-4">
-      <Breadcrumbs trail={[{ href: "/", label: "Home" }, { label: "Orders" }]} />
-      <Label className="mt-6">Your account</Label>
-      <h1 className="type-display mt-3 text-[2.5rem] font-extrabold leading-none">Orders</h1>
-      <p className="mt-3 text-[15px] text-muted">Orders placed in this browser, on the website or in the app preview.</p>
-      <Suspense fallback={<div aria-busy="true" className="mt-8 h-64 animate-pulse rounded-card bg-line/50" />}>
+    <div>
+      <AccountHeader title="Orders" lead="Everything you've ordered, on the website and in the app. Each order updates by itself as it moves." />
+      <Suspense fallback={<AccountLoading tall />}>
         <OrderList />
       </Suspense>
     </div>
   );
+}
+
+function itemCount(order: { lines: { qty: number }[] }): string {
+  const n = order.lines.reduce((sum, l) => sum + l.qty, 0);
+  return `${n} ${n === 1 ? "item" : "items"}`;
 }
 
 async function OrderList() {
@@ -34,26 +37,26 @@ async function OrderList() {
   const [orders, catalogue] = await Promise.all([readOrders(), getCatalogue()]);
   if (orders.length === 0) {
     return (
-      <div className="mt-10 rounded-card border border-line bg-surface p-10 text-center">
+      <div className="mt-10 border-t border-ink/10 pt-8">
         <p className="type-display text-[1.75rem] font-extrabold">
-          No orders <span className="type-accent text-pink">yet.</span>
+          No orders yet
         </p>
-        <div className="mt-6 flex justify-center">
+        <div className="mt-6 flex">
           <ButtonLink href="/shop">Start shopping</ButtonLink>
         </div>
       </div>
     );
   }
   return (
-    <ul className="mt-8 space-y-3">
+    <ul className="mt-8 divide-y divide-ink/10 border-y border-ink/10">
       {orders.map((order) => (
         <li key={order.id}>
-          <Link href={`/orders/${order.id}`} className="group flex items-center gap-5 rounded-card border border-line bg-surface p-5 transition-shadow hover:shadow-lift">
-            <div className="flex -space-x-3">
+          <Link href={`/orders/${order.id}`} className="group flex items-center gap-5 py-5">
+            <div className="hidden w-36 shrink-0 -space-x-3 sm:flex">
               {order.lines.slice(0, 3).map((line) => {
                 const { src, tint } = lineImage(line, catalogue);
                 return (
-                  <span key={`${line.slug}-${line.option ?? ""}`} className={cn("relative size-14 overflow-hidden rounded-xl ring-2 ring-surface", tint)}>
+                  <span key={`${line.slug}-${line.option ?? ""}`} className={cn("relative size-14 overflow-hidden rounded-xl ring-2 ring-paper", tint)}>
                     {src ? <Image src={src} alt="" fill sizes="56px" className="object-contain p-1" /> : null}
                   </span>
                 );
@@ -64,7 +67,7 @@ async function OrderList() {
                 {order.id} <span className="font-normal text-muted">· {order.channel === "app" ? "App" : "Website"}</span>
               </p>
               <p className="text-[13px] text-muted">
-                {dateTimeSA(order.placedAt)} · {order.lines.reduce((s, l) => s + l.qty, 0)} items
+                {dateTimeSA(order.placedAt)} · {itemCount(order)}
               </p>
               <OrderStatusText order={order} className="text-[14px]" />
             </div>
