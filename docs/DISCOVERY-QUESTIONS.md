@@ -97,6 +97,7 @@ Part A is for us. Part B is for Alert Stationers.
 - **B21:** PayFast only. No Yoco, no separate Payflex integration (Payflex and MoreTyme run inside PayFast). Still open: do they already have a live PayFast merchant account, and which methods should be enabled?
 - **B22:** The Courier Guy for delivery, plus collection from a store the shopper chooses. Still open: see C1–C8.
 - **B15:** Yes, they have business customers who order in bulk and pay later in instalments. Still open: see C9–C14.
+- **Minimum order: R500.** Said at the meeting. Still open: see C15.
 
 - **Sage (2026-12-14):** no Sage integration. Products come in through an **Excel bulk import** we provide a template for (to build later). Business accounts keep their own ledger on our platform.
 
@@ -119,3 +120,4 @@ The plan for all of this: `docs/PAYMENTS-DELIVERY-PLAN.md`.
 | C12 | Design | Do business orders need a PO number, or approval by a manager at the customer's company? | Approval workflow and order fields. |
 | C13 | Design | How do business customers pay today (EFT, debit order)? Would they pay statements online through PayFast? | Paying against a statement, and reconciling payments. |
 | C14 | Launch | May goods on account go only to the company's registered addresses? | A strong protection against a hijacked business login ordering goods to another address. |
+| C15 | Blocker | The R500 minimum order: does it apply to every order, or only to courier delivery (could someone collect a R50 order)? Is it the goods total including VAT, before delivery? Does it apply to business accounts too? | The checkout and the server refuse smaller orders by this rule, and the bag shows how far off R500 the shopper is. |

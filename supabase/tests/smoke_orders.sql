@@ -1,6 +1,8 @@
 -- Smoke test for orders and payments, rolled back so it leaves nothing behind. Run:
 --   npx supabase db query --remote --yes -f supabase/tests/smoke_orders.sql
 begin;
+-- These orders are small; the minimum order has its own test (smoke_min_order.sql).
+update public.shop_settings set min_order_cents = 0;
 
 -- A fictional collection store for this test (collection orders name one).
 insert into public.locations (code, name, kind, collects, street, city, lat, lng, phone, ready_hours, hold_days)

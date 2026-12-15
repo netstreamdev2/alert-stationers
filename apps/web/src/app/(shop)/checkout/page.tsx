@@ -1,12 +1,15 @@
 import { toLocalPhone } from "@alert/core/orders";
+import { orderMinimum } from "@alert/core/pricing";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { OrderMinimumNote } from "@/components/bag/order-minimum";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
-import { Ambient, Breadcrumbs } from "@/components/ui";
+import { Ambient, Breadcrumbs, ButtonLink } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 import { readBag } from "@/lib/bag-store";
 import { getCatalogue } from "@/lib/catalogue";
+import { getMinOrderCents } from "@/lib/min-order";
 import { paymentsAreTest } from "@/lib/payments";
 import { shopperDb } from "@/lib/shopper";
 import { getStores } from "@/lib/stores";
@@ -36,16 +39,32 @@ async function CheckoutContents() {
   const account = await currentAccount();
   if (!account) redirect("/sign-in?next=/checkout");
   const db = await shopperDb();
-  const [lines, catalogue, profile, walletCents, stores] = await Promise.all([
+  const [lines, catalogue, profile, walletCents, stores, minCents] = await Promise.all([
     readBag(),
     getCatalogue(),
     db.from("profiles").select("full_name, phone").eq("user_id", account.id).maybeSingle(),
     readWalletBalance(),
     // A store list that can't load leaves delivery working; collection then says no stores are available.
     getStores().catch(() => []),
+    getMinOrderCents(),
   ]);
   const bag = catalogue.priceBag(lines, { held: true });
   if (bag.lines.length === 0) redirect("/bag");
+  // Under the minimum order there's nothing to fill in yet: say how far off it is, and go back.
+  const minimum = orderMinimum(bag.subtotalCents, minCents);
+  if (!minimum.met) {
+    return (
+      <div className="max-w-md">
+        <OrderMinimumNote minimum={minimum} className="text-[16px]" />
+        <div className="mt-8 flex flex-wrap gap-3">
+          <ButtonLink href="/shop">Keep shopping</ButtonLink>
+          <ButtonLink href="/bag" variant="outline">
+            Back to your bag
+          </ButtonLink>
+        </div>
+      </div>
+    );
+  }
   // The email comes from the account; name and mobile from the last order (or account settings).
   return (
     <CheckoutForm

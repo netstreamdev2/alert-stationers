@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   if (!s) return null;
   return (
     <Page>
-      <PageHeader eyebrow="Settings" title="Bag rules" description={`Adding to a bag holds stock, so these limits stop anyone emptying a shelf. Last changed ${formatDateTimeSA(s.updated_at)}.`} />
+      <PageHeader eyebrow="Settings" title="Bag and order rules" description={`Adding to a bag holds stock, so these limits stop anyone emptying a shelf. Last changed ${formatDateTimeSA(s.updated_at)}.`} />
       <ActionForm action={saveSettings} className="mt-6" footerClassName="border-t border-line pt-6">
         <Section title="Holding stock" description="How long an item in a bag stays reserved before it goes back on sale.">
           <div className="max-w-xs">
@@ -41,6 +41,13 @@ export default async function SettingsPage() {
               <Input name="max_bag_units_account" type="number" min={1} max={5000} defaultValue={s.max_bag_units_account} required />
             </Field>
           </Row>
+        </Section>
+        <Section title="Minimum order" description="The goods total, including VAT and before delivery, an order must reach. Shoppers see how far off they are in the bag and at checkout. 0 means no minimum.">
+          <div className="max-w-xs">
+            <Field label="Minimum order (rand)" hint="Whole rand, 0 to 10 000.">
+              <Input name="min_order_rand" type="number" min={0} max={10000} step={1} defaultValue={Math.round(s.min_order_cents / 100)} required />
+            </Field>
+          </div>
         </Section>
         <Section title="Speed limit" description="Stops scripts hammering the bag.">
           <div className="max-w-xs">

@@ -1295,39 +1295,156 @@ export type Database = {
         }
         Relationships: []
       }
+      shipment_events: {
+        Row: {
+          at: string
+          description: string
+          id: number
+          location: string | null
+          shipment_id: string
+          status: Database["public"]["Enums"]["shipment_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          at: string
+          description: string
+          id?: never
+          location?: string | null
+          shipment_id: string
+          status: Database["public"]["Enums"]["shipment_status"]
+        }
+        Update: {
+          at?: string
+          description?: string
+          id?: never
+          location?: string | null
+          shipment_id?: string
+          status?: Database["public"]["Enums"]["shipment_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipment_events_shipment_id_fkey"
+            columns: ["shipment_id"]
+            isOneToOne: false
+            referencedRelation: "shipments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shipments: {
+        Row: {
+          booked_by: string | null
+          checked_at: string | null
+          created_at: string
+          from_location_id: string
+          id: string
+          order_id: string
+          parcels: NonNullable<Json>
+          problem: string | null
+          provider: string | null
+          provider_ref: string | null
+          service: string | null
+          status: Database["public"]["Enums"]["shipment_status"]
+          tracking_ref: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booked_by?: string | null
+          checked_at?: string | null
+          created_at?: string
+          from_location_id: string
+          id?: string
+          order_id: string
+          parcels?: NonNullable<Json>
+          problem?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          service?: string | null
+          status?: Database["public"]["Enums"]["shipment_status"]
+          tracking_ref?: string | null
+          updated_at?: string
+        }
+        Update: {
+          booked_by?: string | null
+          checked_at?: string | null
+          created_at?: string
+          from_location_id?: string
+          id?: string
+          order_id?: string
+          parcels?: NonNullable<Json>
+          problem?: string | null
+          provider?: string | null
+          provider_ref?: string | null
+          service?: string | null
+          status?: Database["public"]["Enums"]["shipment_status"]
+          tracking_ref?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipments_from_location_id_fkey"
+            columns: ["from_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shop_settings: {
         Row: {
           bag_hold_minutes: number
           bag_ops_per_minute: number
+          courier_from_location_id: string | null
           default_max_per_item: number
           id: boolean
           max_bag_lines: number
           max_bag_units_account: number
           max_bag_units_guest: number
+          min_order_cents: number
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           bag_hold_minutes?: number
           bag_ops_per_minute?: number
+          courier_from_location_id?: string | null
           default_max_per_item?: number
           id?: boolean
           max_bag_lines?: number
           max_bag_units_account?: number
           max_bag_units_guest?: number
+          min_order_cents?: number
           updated_at?: string
         }
         Update: {
           bag_hold_minutes?: number
           bag_ops_per_minute?: number
+          courier_from_location_id?: string | null
           default_max_per_item?: number
           id?: boolean
           max_bag_lines?: number
           max_bag_units_account?: number
           max_bag_units_guest?: number
+          min_order_cents?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "shop_settings_courier_from_location_id_fkey"
+            columns: ["courier_from_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       staff: {
         Row: {
@@ -1972,6 +2089,30 @@ export type Database = {
         Returns: undefined
       }
       push_token_remove: { Args: { p_token: string }; Returns: undefined }
+      shipment_begin: { Args: { p_order: string }; Returns: Json }
+      shipment_booked: {
+        Args: {
+          p_parcels: Json
+          p_provider: string
+          p_provider_ref: string
+          p_service: string
+          p_shipment: string
+          p_tracking_ref: string
+        }
+        Returns: undefined
+      }
+      shipment_failed: {
+        Args: { p_problem: string; p_shipment: string }
+        Returns: undefined
+      }
+      shipment_track: {
+        Args: {
+          p_events: Json
+          p_shipment: string
+          p_status: Database["public"]["Enums"]["shipment_status"]
+        }
+        Returns: Json
+      }
       store_route_quota: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -2008,6 +2149,15 @@ export type Database = {
         | "delivered"
         | "collected"
       product_status: "draft" | "active" | "archived"
+      shipment_status:
+        | "booking"
+        | "booked"
+        | "collected"
+        | "in_transit"
+        | "out_for_delivery"
+        | "delivered"
+        | "failed"
+        | "cancelled"
       staff_role: "owner" | "content_editor" | "stock_manager" | "order_handler"
     }
     CompositeTypes: {
@@ -2166,6 +2316,16 @@ export const Constants = {
         "collected",
       ],
       product_status: ["draft", "active", "archived"],
+      shipment_status: [
+        "booking",
+        "booked",
+        "collected",
+        "in_transit",
+        "out_for_delivery",
+        "delivered",
+        "failed",
+        "cancelled",
+      ],
       staff_role: ["owner", "content_editor", "stock_manager", "order_handler"],
     },
   },

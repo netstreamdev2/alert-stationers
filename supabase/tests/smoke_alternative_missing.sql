@@ -3,6 +3,8 @@
 -- Line 0: the swap's wallet difference is still there, so it's taken back.
 -- Line 1: the customer spent it first, so it's kept and comes off their next choice.
 begin;
+-- These orders are small; the minimum order has its own test (smoke_min_order.sql).
+update public.shop_settings set min_order_cents = 0;
 
 -- A fictional collection store for this test (collection orders name one).
 insert into public.locations (code, name, kind, collects, street, city, lat, lng, phone, ready_hours, hold_days)

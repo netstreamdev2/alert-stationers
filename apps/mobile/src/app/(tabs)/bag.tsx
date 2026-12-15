@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, ErrorState, Label, LoadingState, ScreenHeader } from "@/components/chrome";
 import { MinusIcon, PlusIcon } from "@/components/icons";
+import { OrderMinimumNote } from "@/components/order-minimum";
 import { Press } from "@/components/press";
 import { ProductImage, tintOf } from "@/components/product-ui";
 import { useTabBarClearance } from "@/components/tab-bar";
@@ -12,6 +13,7 @@ import { Text } from "@/components/text";
 import { useAccount } from "@/lib/account";
 import { skuNames, useBag, useBagActions, usePricedBag } from "@/lib/bag";
 import { useCatalogue } from "@/lib/catalogue";
+import { useOrderMinimum } from "@/lib/min-order";
 import { control, icon, radius, space, useColors } from "@/theme";
 
 function Stepper({ qty, max, label, onChange, busy }: { qty: number; max: number; label: string; onChange: (qty: number) => void; busy: boolean }) {
@@ -38,6 +40,9 @@ export default function Bag() {
   const bag = useBag();
   const { account } = useAccount();
   const priced = usePricedBag(catalogue.data, bag.data);
+  // Under the minimum order, checkout gives way to "keep shopping" (the server refuses it anyway).
+  const minimum = useOrderMinimum(priced?.subtotalCents);
+  const under = minimum !== undefined && !minimum.met;
   const { setQty, recheck, pending } = useBagActions();
   const [updates, setUpdates] = useState<string[]>([]);
   const [lineNotes, setLineNotes] = useState<Record<string, string>>({});
@@ -204,18 +209,35 @@ export default function Bag() {
           <Text size="caption" color="muted" align="right">
             Includes VAT
           </Text>
-          <Press
-            accessibilityLabel={account ? "Check out" : "Sign in to check out"}
-            onPress={() => router.push(account ? "/checkout" : "/sign-in?next=/checkout")}
-            haptic
-            scaleTo={0.98}
-            style={[styles.checkout, { backgroundColor: c.brand }]}
-          >
-            <Text size="label" weight="bold" color="onBrand">
-              {account ? "Check out" : "Sign in to check out"}
-            </Text>
-          </Press>
-          {account ? null : (
+          {under ? (
+            <View style={[styles.minimum, { borderTopColor: c.line }]}>
+              <OrderMinimumNote minimum={minimum} />
+              <Press
+                accessibilityLabel="Keep shopping"
+                onPress={() => router.navigate("/shop")}
+                haptic
+                scaleTo={0.98}
+                style={[styles.checkout, styles.keepShopping, { borderColor: c.lineStrong }]}
+              >
+                <Text size="label" weight="bold">
+                  Keep shopping
+                </Text>
+              </Press>
+            </View>
+          ) : (
+            <Press
+              accessibilityLabel={account ? "Check out" : "Sign in to check out"}
+              onPress={() => router.push(account ? "/checkout" : "/sign-in?next=/checkout")}
+              haptic
+              scaleTo={0.98}
+              style={[styles.checkout, { backgroundColor: c.brand }]}
+            >
+              <Text size="label" weight="bold" color="onBrand">
+                {account ? "Check out" : "Sign in to check out"}
+              </Text>
+            </Press>
+          )}
+          {account || under ? null : (
             <Text size="small" color="muted" align="center">
               We email you a code: no password. You can then track your order and ask for returns.
             </Text>
@@ -246,5 +268,7 @@ const styles = StyleSheet.create({
   summary: { marginTop: space[6], borderWidth: 1, borderRadius: radius.card, padding: space[5], gap: space[3] },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   total: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space[3] },
+  minimum: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space[4], marginTop: space[2], gap: space[2] },
+  keepShopping: { borderWidth: 1 },
   checkout: { height: control.button, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", marginTop: space[2] },
 });

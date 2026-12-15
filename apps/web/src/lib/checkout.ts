@@ -6,9 +6,11 @@
  * signed-in account, never from the form.
  */
 import { CHECKOUT_PAYMENT_METHODS, orderDetailsSchema, deliveryFeeCents, fieldErrors, lineKey, toE164Phone } from "@alert/core";
+import { orderMinimum, orderMinimumText } from "@alert/core/pricing";
 import { bagSnapshotSchema, describeRefreshNotice } from "@alert/db/bag";
 import type { Account } from "./account";
 import { getCatalogue } from "./catalogue";
+import { readMinOrderCents } from "./min-order";
 import type { ShopperDb } from "./shopper";
 import { serviceDb } from "./supabase-service";
 
@@ -64,6 +66,14 @@ export async function placeOrder(db: ShopperDb, account: Account, details: unkno
     });
   }
 
+  // The minimum order, read fresh: goods incl. VAT, before delivery. The database refuses an order
+  // under it whatever happens here; this check only gives the shopper the plain reason first.
+  const minimum = orderMinimum(priced.subtotalCents, await readMinOrderCents(db));
+  if (!minimum.met) {
+    const text = orderMinimumText(minimum);
+    return { ok: false, error: `${text.title}. ${text.detail}` };
+  }
+
   const { method, payment, contact, address, useWallet, storeId } = parsed.data;
   const { data, error } = await serviceDb().rpc("order_create", {
     p_user: account.id,
@@ -81,6 +91,8 @@ export async function placeOrder(db: ShopperDb, account: Account, details: unkno
   });
   if (error) {
     if (error.code === "PT403") return { ok: false, error: BLOCKED };
+    // The minimum changed between our check and the insert: the database has the last word.
+    if (error.code === "PT422" && error.message.startsWith("Orders start at")) return { ok: false, error: `${error.message}, before delivery.` };
     if (error.code === "PT422" && error.message === STORE_UNAVAILABLE) {
       return {
         ok: false,

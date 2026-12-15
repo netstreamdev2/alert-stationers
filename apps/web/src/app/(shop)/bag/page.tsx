@@ -1,15 +1,18 @@
 import { formatRand } from "@alert/core";
+import { orderMinimum, orderMinimumText } from "@alert/core/pricing";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BagLineRow } from "@/components/bag/bag-line-row";
 import { BagRefresher } from "@/components/bag/bag-refresher";
 import { HoldTimer } from "@/components/bag/hold-timer";
+import { OrderMinimumNote } from "@/components/bag/order-minimum";
 import { ArrowRightIcon, ShieldCheckIcon } from "@/components/icons";
 import { categoryTile } from "@/components/product/tile";
 import { Ambient, ButtonLink } from "@/components/ui";
 import { readBagState } from "@/lib/bag-store";
 import { getCatalogue } from "@/lib/catalogue";
+import { getMinOrderCents } from "@/lib/min-order";
 
 export const metadata: Metadata = { title: "Your bag" };
 
@@ -39,8 +42,10 @@ function BagSkeleton() {
 }
 
 async function BagContents() {
-  const [state, catalogue] = await Promise.all([readBagState(), getCatalogue()]);
+  const [state, catalogue, minCents] = await Promise.all([readBagState(), getCatalogue(), getMinOrderCents()]);
   const bag = catalogue.priceBag(state.lines, { held: true });
+  // Under the minimum order, checkout gives way to "keep shopping" (the server refuses it anyway).
+  const minimum = orderMinimum(bag.subtotalCents, minCents);
 
   if (bag.lines.length === 0) {
     return (
@@ -100,10 +105,18 @@ async function BagContents() {
               <p className="type-display text-[2rem] font-extrabold leading-none tabular-nums">{formatRand(bag.subtotalCents)}</p>
             </div>
             <p className="mt-1.5 text-right text-[12px] text-muted">Prices include VAT</p>
-            <ButtonLink href="/checkout" className="mt-6 h-14 w-full text-[16px]">
-              Checkout
-              <ArrowRightIcon className="size-[18px]" />
-            </ButtonLink>
+            <OrderMinimumNote minimum={minimum} className="mt-5 border-t border-ink/10 pt-5" />
+            {minimum.met ? (
+              <ButtonLink href="/checkout" className="mt-6 h-14 w-full text-[16px]">
+                Checkout
+                <ArrowRightIcon className="size-[18px]" />
+              </ButtonLink>
+            ) : (
+              <ButtonLink href="/shop" variant="outline" className="mt-6 h-14 w-full text-[16px]">
+                Keep shopping
+                <ArrowRightIcon className="size-[18px]" />
+              </ButtonLink>
+            )}
             <p className="mt-4 flex items-center justify-center gap-2 text-[13px] text-muted">
               <ShieldCheckIcon className="size-4 text-success" />
               Secure payment with PayFast
@@ -118,13 +131,21 @@ async function BagContents() {
       {/* Phones: the total and checkout stay in reach while scrolling the bag. */}
       <div className="glass-strong fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-4 rounded-full py-2 pl-6 pr-2 shadow-lift lg:hidden">
         <div className="min-w-0">
-          <p className="text-[12px] text-muted">{count} · incl. VAT</p>
+          <p className="truncate text-[12px] text-muted">
+            {minimum.met ? `${count} · incl. VAT` : orderMinimumText(minimum).title}
+          </p>
           <p className="text-[18px] font-bold leading-tight tabular-nums">{formatRand(bag.subtotalCents)}</p>
         </div>
-        <ButtonLink href="/checkout" className="h-12 shrink-0">
-          Checkout
-          <ArrowRightIcon className="size-[18px]" />
-        </ButtonLink>
+        {minimum.met ? (
+          <ButtonLink href="/checkout" className="h-12 shrink-0">
+            Checkout
+            <ArrowRightIcon className="size-[18px]" />
+          </ButtonLink>
+        ) : (
+          <ButtonLink href="/shop" variant="outline" className="h-12 shrink-0">
+            Keep shopping
+          </ButtonLink>
+        )}
       </div>
     </>
   );

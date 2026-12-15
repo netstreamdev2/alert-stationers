@@ -2,6 +2,8 @@
 --   npx supabase db query --remote --yes -f supabase/tests/smoke_claims.sql
 -- Every row's "ok" must be true.
 begin;
+-- These orders are small; the minimum order has its own test (smoke_min_order.sql).
+update public.shop_settings set min_order_cents = 0;
 
 insert into public.locations (code, name, kind, collects, street, city, lat, lng, phone, ready_hours, hold_days)
 values ('SMOKE-COLLECT', 'Smoke Collect Store', 'store', true, '1 Test Road', 'Durban', -29.85, 31.02, '+27310000000', 4, 7);

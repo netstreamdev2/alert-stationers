@@ -2,6 +2,8 @@
 --   npx supabase db query --remote --yes -f supabase/tests/smoke_collect.sql
 -- Every row's "ok" must be true.
 begin;
+-- These orders are small; the minimum order has its own test (smoke_min_order.sql).
+update public.shop_settings set min_order_cents = 0;
 
 -- A known secret for this test, so the code can be checked against @alert/core's original version.
 delete from vault.secrets where name = 'collect_code_secret';

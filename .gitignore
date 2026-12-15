@@ -32,3 +32,6 @@ seed/images/**/*.png
 coverage/
 test-results/
 playwright-report/
+
+# The Courier Guy API docs (their Postman collection): theirs, with a sample key; read locally, never committed.
+docs/courier/*.postman_collection.json

@@ -21,12 +21,14 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
         max_bag_units_account: account,
         max_bag_lines: int(form, "max_bag_lines", { label: "Different items", min: 1, max: 200 }),
         bag_ops_per_minute: int(form, "bag_ops_per_minute", { label: "Bag changes a minute", min: 10, max: 600 }),
+        // Whole rand in the form, cents in the database.
+        min_order_cents: int(form, "min_order_rand", { label: "Minimum order", min: 0, max: 10000 }) * 100,
       })
       .eq("id", true)
       .select("id");
     if (error) return { ok: false, message: dbMessage(error) };
     if (!data?.length) return { ok: false, message: "Only owners can change settings." };
     revalidatePath("/settings");
-    return { ok: true, message: "Saved. New limits apply to the next bag change." };
+    return { ok: true, message: "Saved. New limits apply to the next bag change; a new minimum order within a minute." };
   });
 }

@@ -21,12 +21,14 @@ import { Button, Label, LoadingState, ScreenHeader } from "@/components/chrome";
 import { FormScroll } from "@/components/form-scroll";
 import { Field } from "@/components/field";
 import { ChevronRightIcon, MapPinIcon } from "@/components/icons";
+import { OrderMinimumNote } from "@/components/order-minimum";
 import { Press } from "@/components/press";
 import { Text } from "@/components/text";
 import { useAccount } from "@/lib/account";
 import { API_ORIGIN } from "@/lib/api";
 import { useBag, usePricedBag } from "@/lib/bag";
 import { useCatalogue } from "@/lib/catalogue";
+import { useOrderMinimum } from "@/lib/min-order";
 import { openPayment } from "@/lib/payment";
 import { useProfile } from "@/lib/profile";
 import { useChosenStore, useStores, type Store } from "@/lib/stores";
@@ -222,12 +224,29 @@ export default function Checkout() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [useWalletOn, setUseWallet] = useState(false);
+  const minimum = useOrderMinimum(priced?.subtotalCents);
 
   useEffect(() => {
     if (ready && !account) router.replace("/sign-in?next=/checkout");
   }, [ready, account]);
 
   if (!ready || !account || catalogue.isPending || bag.isPending || profile.isPending) return <LoadingState label="Loading checkout" />;
+
+  // Under the minimum order there's nothing to fill in yet: say how far off it is, and go back.
+  if (minimum && !minimum.met) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title="Checkout" back />
+        <View style={[styles.body, styles.minimum]}>
+          <OrderMinimumNote minimum={minimum} />
+          <View style={styles.minimumActions}>
+            <Button label="Keep shopping" onPress={() => router.navigate("/shop")} />
+            <Button label="Back to your bag" tone="quiet" onPress={() => router.navigate("/bag")} />
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   const name = typedName ?? profile.data?.fullName ?? "";
   const phone = typedPhone ?? toLocalPhone(profile.data?.phone);
@@ -489,6 +508,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   total: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space[3] },
   totalValue: { flexDirection: "row", alignItems: "baseline", gap: space[2] },
+  minimum: { marginTop: space[6], gap: space[6] },
+  minimumActions: { gap: space[3], alignItems: "flex-start" },
   offer: { borderRadius: radius.tile, padding: space[4], gap: space.half },
   offerButton: { marginTop: space[3], height: control.button, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
 });
