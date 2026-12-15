@@ -1,9 +1,13 @@
+import { Redirect } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { TabBar } from "@/components/tab-bar";
+import { isPickerApp } from "@/lib/variant";
 import { useColors } from "@/theme";
 
 export default function TabsLayout() {
   const c = useColors();
+  // Alert Picker has no shop: it opens on the orders to pack.
+  if (isPickerApp) return <Redirect href="/pick" />;
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}

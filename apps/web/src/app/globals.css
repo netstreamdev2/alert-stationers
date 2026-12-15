@@ -141,7 +141,9 @@
   height: 34px;
   border-radius: 999px;
   background: rgb(31 27 30 / 0.22);
-  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85), 0 2px 8px rgb(0 0 0 / 0.2);
+  box-shadow:
+    0 0 0 1.5px rgb(255 255 255 / 0.85),
+    0 2px 8px rgb(0 0 0 / 0.2);
   pointer-events: none;
   opacity: 0;
   scale: 1;
@@ -235,7 +237,10 @@
   }
 }
 .sim-tick-line {
-  background-image: linear-gradient(color-mix(in oklab, var(--magenta) 40%, transparent), color-mix(in oklab, var(--magenta) 40%, transparent));
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--magenta) 40%, transparent),
+    color-mix(in oklab, var(--magenta) 40%, transparent)
+  );
   background-repeat: no-repeat;
   background-size: 0% 100%;
   animation: sim-highlight 2.8s var(--e-glide) infinite;
@@ -322,10 +327,7 @@
   background:
     repeating-linear-gradient(45deg, transparent 0 6px, rgb(255 255 255 / 0.2) 6px 12px),
     color-mix(in oklab, var(--magenta) 60%, transparent);
-  clip-path: polygon(
-    3% 0, 97% 0, 100% 16%, 97% 32%, 100% 48%, 97% 64%, 100% 80%, 97% 100%,
-    3% 100%, 0 84%, 3% 68%, 0 52%, 3% 36%, 0 20%
-  );
+  clip-path: polygon(3% 0, 97% 0, 100% 16%, 97% 32%, 100% 48%, 97% 64%, 100% 80%, 97% 100%, 3% 100%, 0 84%, 3% 68%, 0 52%, 3% 36%, 0 20%);
 }
 
 /* Scan line in the app demo: a magenta laser with a soft glow trailing above it */
@@ -391,6 +393,75 @@
 }
 @starting-style {
   .drawer[open]::backdrop {
+    background: rgb(21 18 20 / 0);
+  }
+}
+
+/* A bottom sheet (a native <dialog>): a closer look at an item without leaving the page. */
+.sheet {
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  width: min(100vw, 40rem);
+  max-width: none;
+  max-height: 88dvh;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  translate: 0 100%;
+  transition:
+    translate 0.35s var(--e-glide),
+    display 0.35s allow-discrete,
+    overlay 0.35s allow-discrete;
+}
+.sheet[open] {
+  translate: 0 0;
+}
+@starting-style {
+  .sheet[open] {
+    translate: 0 100%;
+  }
+}
+/* Wider screens: a centred modal, not a drawer. Rounded all round; it fades and settles in. */
+@media (min-width: 40rem) {
+  .sheet {
+    margin: auto;
+    max-height: 85dvh;
+    border-radius: var(--radius-card);
+    translate: none;
+    opacity: 0;
+    scale: 0.97;
+    transition:
+      opacity 0.2s var(--e-glide),
+      scale 0.2s var(--e-glide),
+      display 0.2s allow-discrete,
+      overlay 0.2s allow-discrete;
+  }
+  .sheet[open] {
+    translate: none;
+    opacity: 1;
+    scale: 1;
+  }
+  @starting-style {
+    .sheet[open] {
+      translate: none;
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+}
+.sheet::backdrop {
+  background: rgb(21 18 20 / 0);
+  transition:
+    background-color 0.35s,
+    display 0.35s allow-discrete,
+    overlay 0.35s allow-discrete;
+}
+.sheet[open]::backdrop {
+  background: rgb(21 18 20 / 0.45);
+}
+@starting-style {
+  .sheet[open]::backdrop {
     background: rgb(21 18 20 / 0);
   }
 }

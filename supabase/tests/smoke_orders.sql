@@ -2,6 +2,11 @@
 --   npx supabase db query --remote --yes -f supabase/tests/smoke_orders.sql
 begin;
 
+-- A fictional collection store for this test (collection orders name one).
+insert into public.locations (code, name, kind, collects, street, city, lat, lng, phone, ready_hours, hold_days)
+values ('SMOKE-COLLECT', 'Smoke Collect Store', 'store', true, '1 Test Road', 'Durban', -29.85, 31.02, '+27310000000', 4, 7);
+select set_config('t.collect_store', (select id::text from public.locations where code = 'SMOKE-COLLECT'), true);
+
 insert into auth.users (instance_id, id, aud, role, email, is_anonymous)
 values
   ('00000000-0000-0000-0000-000000000000', '0d0e0000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'smoke-buyer@example.test', false),
@@ -37,7 +42,7 @@ select set_config('t.order', public.order_create(
   (select jsonb_build_array(jsonb_build_object('variant_id', v.id, 'qty', 3, 'unit_price_cents', 1000, 'sku', v.sku,
      'product_slug', p.slug, 'option_key', null, 'name', p.name, 'option_label', null))
    from public.variants v join public.products p on p.id = v.product_id where v.id = current_setting('t.variant')::uuid),
-  0)::text, true);
+  0, 30, false, current_setting('t.collect_store')::uuid)::text, true);
 select set_config('t.order_id', (current_setting('t.order')::jsonb ->> 'id'), true);
 select set_config('t.holds_after_create', (select json_build_object(
   'order_holds', (select coalesce(sum(qty), 0) from public.stock_holds where order_id = current_setting('t.order_id')::uuid),
@@ -73,6 +78,26 @@ exception when others then
 end $$;
 set local role service_role;
 
+-- Collection needs a store that offers it; delivery names none. (Checked before the bag, so an empty one is fine here.)
+update public.locations set collects = false where code = 'SMOKE-COLLECT';
+do $$
+begin
+  begin
+    perform public.order_create('0d0e0000-0000-4000-8000-000000000001', 'web', 'collect', 'card', '{}', null, '[{"qty":1}]', 0);
+    perform set_config('t.collect_no_store', 'ALLOWED (bug)', true);
+  exception when others then perform set_config('t.collect_no_store', sqlstate || ' ' || sqlerrm, true); end;
+  begin
+    perform public.order_create('0d0e0000-0000-4000-8000-000000000001', 'web', 'collect', 'card', '{}', null, '[{"qty":1}]', 0, 30, false,
+      current_setting('t.collect_store')::uuid);
+    perform set_config('t.collect_store_off', 'ALLOWED (bug)', true);
+  exception when others then perform set_config('t.collect_store_off', sqlstate || ' ' || sqlerrm, true); end;
+  begin
+    perform public.order_create('0d0e0000-0000-4000-8000-000000000001', 'web', 'courier', 'card', '{}', '{}', '[{"qty":1}]', 0, 30, false,
+      current_setting('t.collect_store')::uuid);
+    perform set_config('t.courier_with_store', 'ALLOWED (bug)', true);
+  exception when others then perform set_config('t.courier_with_store', sqlstate || ' ' || sqlerrm, true); end;
+end $$;
+
 -- A guest can't order.
 do $$
 begin
@@ -84,6 +109,9 @@ end $$;
 reset role;
 
 select json_build_object(
+  'collect_without_store', current_setting('t.collect_no_store'),
+  'collect_store_switched_off', current_setting('t.collect_store_off'),
+  'courier_naming_a_store', current_setting('t.courier_with_store'),
   'order', current_setting('t.order')::jsonb - 'id',
   'after_create', current_setting('t.holds_after_create')::jsonb,
   'wrong_amount', current_setting('t.mismatch')::jsonb,

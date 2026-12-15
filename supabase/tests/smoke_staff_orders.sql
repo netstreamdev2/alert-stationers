@@ -2,6 +2,11 @@
 --   npx supabase db query --remote --yes -f supabase/tests/smoke_staff_orders.sql
 begin;
 
+-- A fictional collection store for this test (collection orders name one).
+insert into public.locations (code, name, kind, collects, street, city, lat, lng, phone, ready_hours, hold_days)
+values ('SMOKE-COLLECT', 'Smoke Collect Store', 'store', true, '1 Test Road', 'Durban', -29.85, 31.02, '+27310000000', 4, 7);
+select set_config('t.collect_store', (select id::text from public.locations where code = 'SMOKE-COLLECT'), true);
+
 insert into auth.users (instance_id, id, aud, role, email, is_anonymous)
 values
   ('00000000-0000-0000-0000-000000000000', '0d0f0000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'smoke-buyer2@example.test', false),
@@ -27,7 +32,7 @@ select set_config('t.lines', (select jsonb_build_array(jsonb_build_object('varia
      'product_slug', p.slug, 'option_key', null, 'name', p.name, 'option_label', null))
    from public.variants v join public.products p on p.id = v.product_id where v.id = current_setting('t.variant')::uuid)::text, true);
 select set_config('t.paid_order', (public.order_create('0d0f0000-0000-4000-8000-000000000001', 'web', 'collect', 'card',
-  '{"name":"Smoke","phone":"+27821234567","email":"smoke-buyer2@example.test"}', null, current_setting('t.lines')::jsonb, 0) ->> 'id'), true);
+  '{"name":"Smoke","phone":"+27821234567","email":"smoke-buyer2@example.test"}', null, current_setting('t.lines')::jsonb, 0, 30, false, current_setting('t.collect_store')::uuid) ->> 'id'), true);
 select public.order_record_payment(current_setting('t.paid_order')::uuid, 'mock', 'smoke-staff-1', 1000, 'paid');
 reset role;
 set local role authenticated;
@@ -65,6 +70,9 @@ select set_config('t.no_mfa', pg_temp.attempt(format('select public.order_advanc
 
 -- With MFA: paid → packed; pressing again from the same stale page is a conflict.
 set local request.jwt.claims = '{"sub":"0d0f0000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal2"}';
+-- Packing needs every item counted into the box first.
+select set_config('t.unpicked', pg_temp.attempt(format('select public.order_advance(%L, ''paid'')', current_setting('t.paid_order'))), true);
+select public.order_pick_set(current_setting('t.paid_order')::uuid, 0, false, 1);
 select set_config('t.step1', pg_temp.attempt(format('select public.order_advance(%L, ''paid'', ''Packed by smoke test'')', current_setting('t.paid_order'))), true);
 select set_config('t.stale', pg_temp.attempt(format('select public.order_advance(%L, ''paid'')', current_setting('t.paid_order'))), true);
 select set_config('t.step2', pg_temp.attempt(format('select public.order_advance(%L, ''packed'')', current_setting('t.paid_order'))), true);
@@ -87,6 +95,7 @@ select json_build_object(
   'shopper_advances', current_setting('t.shopper'),
   'stock_manager_advances', current_setting('t.stock_manager'),
   'handler_without_mfa', current_setting('t.no_mfa'),
+  'pack_before_picking', current_setting('t.unpicked'),
   'step1', current_setting('t.step1'),
   'stale_press', current_setting('t.stale'),
   'step2', current_setting('t.step2'),

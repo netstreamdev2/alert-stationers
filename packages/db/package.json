@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     "./types": "./src/database.types.ts",
-    "./bag": "./src/bag.ts"
+    "./bag": "./src/bag.ts",
+    "./handheld": "./src/handheld.ts",
+    "./collect": "./src/collect.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

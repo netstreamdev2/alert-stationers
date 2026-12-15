@@ -1,16 +1,20 @@
-import { formatRand } from "@alert/core/money";
 import { STATUS_LABELS, orderProgress } from "@alert/core/orders";
-import { formatDateTimeSA, formatTimeSA } from "@alert/core/time";
-import { useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
-import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { formatTimeSA } from "@alert/core/time";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, ErrorState, Label, LoadingState, ScreenHeader } from "@/components/chrome";
 import { CheckIcon } from "@/components/icons";
+import { OrderItems } from "@/components/order-items";
+import { CollectPassCard } from "@/components/collect-pass-card";
+import { Press } from "@/components/press";
+import { ShortfallCard } from "@/components/shortfall-card";
 import { Text } from "@/components/text";
 import { API_ORIGIN } from "@/lib/api";
+import { canCollect, shareOrderPdf } from "@/lib/collect-pass";
 import { useOrder } from "@/lib/orders";
+import { openPayment, paymentFinished, usePaymentStage } from "@/lib/payment";
 import { db } from "@/lib/supabase";
 import { useNow } from "@/lib/use-now";
 import { icon, radius, space, useColors } from "@/theme";
@@ -19,11 +23,21 @@ import { icon, radius, space, useColors } from "@/theme";
 export default function OrderScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { number } = useLocalSearchParams<{ number: string }>();
-  const order = useOrder(number);
-  const now = useNow();
+  // paying=done comes on the link back from PayFast. It only changes what this page says while it waits.
+  const { number, paying } = useLocalSearchParams<{ number: string; paying?: string }>();
+  const tick = useNow(5_000);
+  const stage = usePaymentStage(number, tick);
+  const order = useOrder(number, { confirming: stage !== null });
+  const now = tick;
+  useEffect(() => {
+    if (paying !== "done") return;
+    paymentFinished(number);
+    router.setParams({ paying: undefined });
+  }, [paying, number]);
   const [payError, setPayError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
 
   if (order.isPending) return <LoadingState label="Loading your order" />;
   if (order.isError) return <ErrorState error={order.error} onRetry={() => void order.refetch()} />;
@@ -43,6 +57,9 @@ export default function OrderScreen() {
   const o = order.data;
   const progress = orderProgress(o, now || Date.parse(o.placedAt));
   const awaiting = !o.paidAt && !o.cancelledAt;
+  const confirming = awaiting && (stage === "confirming" || stage === "slow");
+  const looking = awaiting && stage === "looking";
+  const overdue = awaiting && stage === "overdue";
 
   // A fresh payment link for this order (the server checks it's ours and still unpaid).
   async function pay() {
@@ -56,7 +73,7 @@ export default function OrderScreen() {
       });
       const body = (await response.json().catch(() => ({}))) as { payUrl?: string; error?: string };
       if (!response.ok || !body.payUrl) throw new Error(body.error ?? "We couldn't open the payment page.");
-      await WebBrowser.openBrowserAsync(body.payUrl, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET, createTask: false });
+      await openPayment(o.id, body.payUrl);
     } catch (e) {
       setPayError(e instanceof Error ? e.message : "We couldn't open the payment page.");
     } finally {
@@ -70,17 +87,33 @@ export default function OrderScreen() {
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space[10] }]}>
         <Label>{`Order ${o.id}`}</Label>
         <Text size="hero" weight="extrabold" display accessibilityRole="header" accessibilityLiveRegion="polite">
-          {STATUS_LABELS[progress.status]}
+          {confirming || overdue ? "Confirming payment" : STATUS_LABELS[progress.status]}
         </Text>
-        {awaiting ? (
-          <Text size="bodyLg" color="inkSoft">
-            {o.failedAt ? "The payment didn't go through. Nothing was charged." : "Waiting for your payment. This page updates by itself once it's through."}
-          </Text>
+        {o.shortfalls.length > 0 ? (
+          <ShortfallCard number={o.id} shortfalls={o.shortfalls} status={o.status} now={now || Date.parse(o.placedAt)} />
         ) : null}
 
         {awaiting ? (
+          <Text size="bodyLg" color="inkSoft">
+            {overdue
+              ? "PayFast hasn't confirmed this payment yet. If they told you it went through, don't pay again: your order updates here as soon as we hear from them."
+              : stage === "slow"
+                ? "This is taking longer than usual. You don't need to pay again, and you can leave this page."
+                : confirming
+                  ? "You're done on PayFast. We're waiting for them to confirm it, which usually takes a few seconds."
+                  : looking
+                    ? "Checking whether a payment went through."
+                    : o.failedAt
+                      ? "The payment didn't go through. Nothing was charged."
+                      : "Waiting for your payment. This page updates by itself once it's through."}
+          </Text>
+        ) : null}
+
+        {confirming || looking ? <ActivityIndicator color={c.pink} style={styles.waiting} /> : null}
+
+        {awaiting && !confirming && !looking ? (
           <View style={styles.payRow}>
-            <Button label={opening ? "Opening…" : o.failedAt ? "Try paying again" : "Pay now"} onPress={() => void pay()} />
+            <Button label={opening ? "Opening…" : o.failedAt || overdue ? "Try paying again" : "Pay now"} onPress={() => void pay()} />
             {payError ? (
               <Text size="small" weight="semibold" color="error" align="center">
                 {payError}
@@ -89,10 +122,17 @@ export default function OrderScreen() {
           </View>
         ) : null}
 
+        {canCollect(o) ? <CollectPassCard order={o} store={o.collectStore} /> : null}
+
         {o.paidAt ? (
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
             {progress.steps.map((step) => (
-              <View key={step.status} style={styles.step} accessible accessibilityLabel={`${step.label}${step.done ? ", done" : ", coming up"}`}>
+              <View
+                key={step.status}
+                style={styles.step}
+                accessible
+                accessibilityLabel={`${step.label}${step.done ? ", done" : ", coming up"}`}
+              >
                 <View style={[styles.dot, { backgroundColor: step.done ? c.brand : c.line }]}>
                   {step.done ? <CheckIcon color={c.onBrand} size={icon.xs} strokeWidth={2.5} /> : null}
                 </View>
@@ -114,33 +154,33 @@ export default function OrderScreen() {
           </View>
         ) : null}
 
-        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>
-          <Text size="title" weight="bold">
-            Items
-          </Text>
-          {o.lines.map((l) => (
-            <View key={`${l.slug}-${l.option ?? ""}`} style={styles.row}>
-              <View style={styles.flex}>
-                <Text size="body" weight="semibold">
-                  {l.name}
-                </Text>
-                <Text size="small" color="muted">{`${l.qty} × ${formatRand(l.unitPriceCents)}${l.optionLabel ? ` · ${l.optionLabel}` : ""}`}</Text>
-              </View>
-              <Text size="body" weight="semibold" numeric>
-                {formatRand(l.qty * l.unitPriceCents)}
-              </Text>
-            </View>
-          ))}
-          <View style={[styles.row, styles.total, { borderTopColor: c.line }]}>
+        <OrderItems order={o} shortfalls={o.shortfalls} />
+
+        {o.paidAt ? (
+          <Press
+            accessibilityLabel={`Save or share the invoice for ${o.id} as a PDF`}
+            onPress={() => {
+              setInvoiceBusy(true);
+              setInvoiceError(null);
+              shareOrderPdf(o.id, "invoice")
+                .catch((e: unknown) => setInvoiceError(e instanceof Error ? e.message : "Something went wrong."))
+                .finally(() => setInvoiceBusy(false));
+            }}
+            style={[styles.invoice, { borderColor: c.line }]}
+          >
             <Text size="label" weight="bold">
-              Total
+              {invoiceBusy ? "Getting your invoice…" : "Invoice (PDF)"}
             </Text>
-            <Text size="heading" weight="bold" numeric>
-              {formatRand(o.totalCents)}
+            <Text size="small" color="muted">
+              Save, print or send it
             </Text>
-          </View>
-          <Text size="small" color="muted">{`${o.method === "collect" ? "Collect in store" : "Courier delivery"} · placed ${formatDateTimeSA(o.placedAt)}`}</Text>
-        </View>
+          </Press>
+        ) : null}
+        {invoiceError ? (
+          <Text size="small" weight="semibold" color="error" accessibilityLiveRegion="polite">
+            {invoiceError}
+          </Text>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -151,10 +191,10 @@ const styles = StyleSheet.create({
   centre: { flex: 1, alignItems: "center", justifyContent: "center", padding: space[8] },
   body: { paddingHorizontal: space[5], gap: space[3] },
   flex: { flex: 1 },
+  waiting: { alignSelf: "flex-start", marginTop: space[3] },
   payRow: { marginTop: space[3], gap: space[2] },
+  invoice: { marginTop: space[4], paddingVertical: space[4], borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, gap: space.half },
   card: { marginTop: space[4], borderWidth: 1, borderRadius: radius.card, padding: space[5], gap: space[4] },
   step: { flexDirection: "row", alignItems: "center", gap: space[3] },
   dot: { width: space[6], height: space[6], borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", justifyContent: "space-between", gap: space[3] },
-  total: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space[3] },
 });

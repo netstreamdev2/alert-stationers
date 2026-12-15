@@ -12,6 +12,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { db } from "./supabase";
+import { isPickerApp } from "./variant";
 
 export interface Account {
   id: string;
@@ -23,7 +24,9 @@ export interface Account {
 export function useAccount(): { account: Account | null; ready: boolean } {
   const [state, setState] = useState<{ account: Account | null; ready: boolean }>({ account: null, ready: false });
   useEffect(() => {
-    const read = (user: { id: string; email?: string | undefined; is_anonymous?: boolean | undefined; created_at: string } | null | undefined) =>
+    const read = (
+      user: { id: string; email?: string | undefined; is_anonymous?: boolean | undefined; created_at: string } | null | undefined,
+    ) =>
       setState({
         account: user && !user.is_anonymous && user.email ? { id: user.id, email: user.email, createdAt: user.created_at } : null,
         ready: true,
@@ -33,6 +36,17 @@ export function useAccount(): { account: Account | null; ready: boolean } {
     return () => data.subscription.unsubscribe();
   }, []);
   return state;
+}
+
+/**
+ * The signed-in account's id, or null for guests. "My" reads filter by it as well as relying on Row
+ * Level Security: the database lets verified staff read every customer's orders and wallet (that's
+ * how picking works), so without the filter a staff member's own account pages would list everyone's.
+ */
+export async function ownAccountId(): Promise<string | null> {
+  const { data } = await db.auth.getSession();
+  const user = data.session?.user;
+  return user && !user.is_anonymous ? user.id : null;
 }
 
 export interface PendingSignIn {
@@ -61,7 +75,8 @@ export async function startSignIn(rawEmail: string): Promise<Step<PendingSignIn>
     if (otpError?.status === 429) return { ok: false, error: SEND_FAILED };
     return { ok: true, value: { email, mode: "signin", ...(typeof token === "string" ? { handoff: token } : {}) } };
   }
-  const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  // Alert Picker is for people already on the staff list: it never makes an account.
+  const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: !isPickerApp } });
   if (error?.status === 429) return { ok: false, error: SEND_FAILED };
   return { ok: true, value: { email, mode: "signin" } };
 }
@@ -71,7 +86,11 @@ export function useFinishSignIn() {
   return async function finish(pending: PendingSignIn, rawCode: string): Promise<Step<null>> {
     const code = rawCode.trim();
     if (!/^\d{6,10}$/.test(code)) return { ok: false, error: "Enter the code from the email." };
-    const { error } = await db.auth.verifyOtp({ email: pending.email, token: code, type: pending.mode === "upgrade" ? "email_change" : "email" });
+    const { error } = await db.auth.verifyOtp({
+      email: pending.email,
+      token: code,
+      type: pending.mode === "upgrade" ? "email_change" : "email",
+    });
     if (error) return { ok: false, error: "That code didn't work. Check it, or ask for a new one." };
     if (pending.handoff) await db.rpc("bag_handoff_claim", { p_token: pending.handoff });
     const { data } = await db.auth.getUser();

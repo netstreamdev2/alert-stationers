@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  // The PDF routes read their fonts and logo from disk: ship them with those functions.
+  outputFileTracingIncludes: { "/api/v1/orders/*": ["./assets/**/*"] },
   // Shared workspace packages ship TypeScript source.
   transpilePackages: ["@alert/core", "@alert/content", "@alert/db", "@alert/payments", "@alert/tokens"],
   images: {

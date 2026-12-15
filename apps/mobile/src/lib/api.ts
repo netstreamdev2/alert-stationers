@@ -4,8 +4,11 @@
  * talk to the API over HTTPS only.
  */
 import { catalogueResponseSchema, type CatalogueResponse } from "@alert/core/public";
+import { storesResponseSchema } from "@alert/core/stores";
 import Constants from "expo-constants";
 import type { z } from "zod";
+
+type StoresResponse = z.infer<typeof storesResponseSchema>;
 
 const REQUEST_TIMEOUT_MS = 12_000;
 /** The storefront's port on the dev machine (apps/web: `next dev`). */
@@ -81,4 +84,8 @@ async function getJson<S extends z.ZodType>(path: string, schema: S, signal?: Ab
 
 export function fetchCatalogue(signal?: AbortSignal): Promise<CatalogueResponse> {
   return getJson("/api/v1/catalogue", catalogueResponseSchema, signal);
+}
+
+export function fetchStores(signal?: AbortSignal): Promise<StoresResponse> {
+  return getJson("/api/v1/stores", storesResponseSchema, signal);
 }

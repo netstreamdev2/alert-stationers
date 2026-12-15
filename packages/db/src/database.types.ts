@@ -14,6 +14,28 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_blocks: {
+        Row: {
+          blocked_at: string
+          blocked_by: string
+          reason: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_at?: string
+          blocked_by?: string
+          reason: string
+          user_id: string
+        }
+        Update: {
+          blocked_at?: string
+          blocked_by?: string
+          reason?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
@@ -147,6 +169,46 @@ export type Database = {
         }
         Relationships: []
       }
+      collect_attempts: {
+        Row: {
+          at: string
+          id: number
+          ok: boolean
+          order_id: string | null
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          id?: never
+          ok: boolean
+          order_id?: string | null
+          staff_id: string
+        }
+        Update: {
+          at?: string
+          id?: never
+          ok?: boolean
+          order_id?: string | null
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collect_attempts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collect_attempts_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       content_documents: {
         Row: {
           created_at: string
@@ -255,39 +317,153 @@ export type Database = {
           },
         ]
       }
+      handheld_people: {
+        Row: {
+          added_at: string
+          device_id: string
+          device_name: string
+          id: number
+          opened_at: string
+          removed_at: string | null
+          session_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          device_id: string
+          device_name: string
+          id?: never
+          opened_at?: string
+          removed_at?: string | null
+          session_id?: string | null
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          device_id?: string
+          device_name?: string
+          id?: never
+          opened_at?: string
+          removed_at?: string | null
+          session_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "handheld_people_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      location_hours: {
+        Row: {
+          closes: string
+          kind: string
+          location_id: string
+          opens: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          closes: string
+          kind: string
+          location_id: string
+          opens: string
+          weekday: number
+        }
+        Update: {
+          closes?: string
+          kind?: string
+          location_id?: string
+          opens?: string
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "location_hours_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       locations: {
         Row: {
           active: boolean
+          city: string | null
           code: string
+          collect_note: string | null
+          collect_same_hours: boolean
+          collects: boolean
           created_at: string
           fulfils_online: boolean
+          hold_days: number | null
           id: string
           is_demo: boolean
           kind: Database["public"]["Enums"]["location_kind"]
+          lat: number | null
+          lng: number | null
           name: string
+          phone: string | null
+          postal_code: string | null
+          province: string
+          ready_hours: number | null
+          street: string | null
+          suburb: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           active?: boolean
+          city?: string | null
           code: string
+          collect_note?: string | null
+          collect_same_hours?: boolean
+          collects?: boolean
           created_at?: string
           fulfils_online?: boolean
+          hold_days?: number | null
           id?: string
           is_demo?: boolean
           kind: Database["public"]["Enums"]["location_kind"]
+          lat?: number | null
+          lng?: number | null
           name: string
+          phone?: string | null
+          postal_code?: string | null
+          province?: string
+          ready_hours?: number | null
+          street?: string | null
+          suburb?: string | null
           updated_at?: string
         }
         Update: {
           active?: boolean
+          city?: string | null
           code?: string
+          collect_note?: string | null
+          collect_same_hours?: boolean
+          collects?: boolean
           created_at?: string
           fulfils_online?: boolean
+          hold_days?: number | null
           id?: string
           is_demo?: boolean
           kind?: Database["public"]["Enums"]["location_kind"]
+          lat?: number | null
+          lng?: number | null
           name?: string
+          phone?: string | null
+          postal_code?: string | null
+          province?: string
+          ready_hours?: number | null
+          street?: string | null
+          suburb?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -331,6 +507,136 @@ export type Database = {
           width?: number
         }
         Relationships: []
+      }
+      notification_deliveries: {
+        Row: {
+          attempts: number
+          channel: string
+          id: number
+          last_error: string | null
+          next_try_at: string
+          notification_id: number
+          sent_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          channel: string
+          id?: never
+          last_error?: string | null
+          next_try_at?: string
+          notification_id: number
+          sent_at?: string | null
+          status?: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string
+          id?: never
+          last_error?: string | null
+          next_try_at?: string
+          notification_id?: number
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_deliveries_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          href: string | null
+          id: number
+          kind: string
+          needs_action: boolean
+          order_id: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          href?: string | null
+          id?: never
+          kind: string
+          needs_action?: boolean
+          order_id?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          href?: string | null
+          id?: never
+          kind?: string
+          needs_action?: boolean
+          order_id?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_claims: {
+        Row: {
+          claimed_at: string
+          id: number
+          order_id: string
+          released_at: string | null
+          staff_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          id?: never
+          order_id: string
+          released_at?: string | null
+          staff_id: string
+        }
+        Update: {
+          claimed_at?: string
+          id?: never
+          order_id?: string
+          released_at?: string | null
+          staff_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_claims_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       order_events: {
         Row: {
@@ -432,10 +738,197 @@ export type Database = {
           },
         ]
       }
+      order_picks: {
+        Row: {
+          alternative: boolean
+          order_id: string
+          position: number
+          qty: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alternative?: boolean
+          order_id: string
+          position: number
+          qty: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          alternative?: boolean
+          order_id?: string
+          position?: number
+          qty?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_picks_order_id_position_fkey"
+            columns: ["order_id", "position"]
+            isOneToOne: false
+            referencedRelation: "order_lines"
+            referencedColumns: ["order_id", "position"]
+          },
+        ]
+      }
+      order_shortfall_options: {
+        Row: {
+          image: string | null
+          name: string
+          rank: number
+          shortfall_id: number
+          source: string
+          unit_cents: number
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          image?: string | null
+          name: string
+          rank: number
+          shortfall_id: number
+          source: string
+          unit_cents: number
+          variant_id: string
+        }
+        Update: {
+          image?: string | null
+          name?: string
+          rank?: number
+          shortfall_id?: number
+          source?: string
+          unit_cents?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_shortfall_options_shortfall_id_fkey"
+            columns: ["shortfall_id"]
+            isOneToOne: false
+            referencedRelation: "order_shortfalls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_shortfall_options_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_shortfalls: {
+        Row: {
+          alternative_image: string | null
+          alternative_name: string | null
+          alternative_unit_cents: number | null
+          alternative_variant_id: string | null
+          choice: string | null
+          chosen_at: string | null
+          chosen_by: string | null
+          credit_cents: number
+          credit_kept: number
+          decide_by: string
+          failed_alternatives: string[]
+          failed_name: string | null
+          id: number
+          order_id: string
+          position: number
+          qty: number
+          reason: string
+          refund_cents: number
+          reported_at: string
+          reported_by: string | null
+          resolved_at: string | null
+          shelf_qty: number
+          unit_price_cents: number
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alternative_image?: string | null
+          alternative_name?: string | null
+          alternative_unit_cents?: number | null
+          alternative_variant_id?: string | null
+          choice?: string | null
+          chosen_at?: string | null
+          chosen_by?: string | null
+          credit_cents?: number
+          credit_kept?: number
+          decide_by: string
+          failed_alternatives?: string[]
+          failed_name?: string | null
+          id?: never
+          order_id: string
+          position: number
+          qty: number
+          reason?: string
+          refund_cents?: number
+          reported_at?: string
+          reported_by?: string | null
+          resolved_at?: string | null
+          shelf_qty?: number
+          unit_price_cents: number
+          variant_id: string
+        }
+        Update: {
+          alternative_image?: string | null
+          alternative_name?: string | null
+          alternative_unit_cents?: number | null
+          alternative_variant_id?: string | null
+          choice?: string | null
+          chosen_at?: string | null
+          chosen_by?: string | null
+          credit_cents?: number
+          credit_kept?: number
+          decide_by?: string
+          failed_alternatives?: string[]
+          failed_name?: string | null
+          id?: never
+          order_id?: string
+          position?: number
+          qty?: number
+          reason?: string
+          refund_cents?: number
+          reported_at?: string
+          reported_by?: string | null
+          resolved_at?: string | null
+          shelf_qty?: number
+          unit_price_cents?: number
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_shortfalls_alternative_variant_id_fkey"
+            columns: ["alternative_variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_shortfalls_order_id_position_fkey"
+            columns: ["order_id", "position"]
+            isOneToOne: true
+            referencedRelation: "order_lines"
+            referencedColumns: ["order_id", "position"]
+          },
+          {
+            foreignKeyName: "order_shortfalls_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           address: Json | null
           channel: string
+          collect_location_id: string | null
           contact: NonNullable<Json>
           created_at: string
           delivery_cents: number
@@ -450,11 +943,13 @@ export type Database = {
           total_cents: number
           updated_at: string
           user_id: string
+          wallet_cents: number
         }
         ComputedFields: never
         Insert: {
           address?: Json | null
           channel: string
+          collect_location_id?: string | null
           contact: NonNullable<Json>
           created_at?: string
           delivery_cents: number
@@ -469,10 +964,12 @@ export type Database = {
           total_cents: number
           updated_at?: string
           user_id: string
+          wallet_cents?: number
         }
         Update: {
           address?: Json | null
           channel?: string
+          collect_location_id?: string | null
           contact?: NonNullable<Json>
           created_at?: string
           delivery_cents?: number
@@ -487,8 +984,17 @@ export type Database = {
           total_cents?: number
           updated_at?: string
           user_id?: string
+          wallet_cents?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_collect_location_id_fkey"
+            columns: ["collect_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payment_notifications: {
         Row: {
@@ -692,6 +1198,31 @@ export type Database = {
           marketing_consent_at?: string | null
           phone?: string | null
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      push_tokens: {
+        Row: {
+          created_at: string
+          last_seen_at: string
+          platform: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          last_seen_at?: string
+          platform: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          last_seen_at?: string
+          platform?: string
+          token?: string
           user_id?: string
         }
         Relationships: []
@@ -1138,11 +1669,142 @@ export type Database = {
           },
         ]
       }
+      wallet_entries: {
+        Row: {
+          actor: string | null
+          at: string
+          cents: number
+          for_order: string | null
+          id: number
+          kind: string
+          note: string
+          order_id: string
+          shortfall_id: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          at?: string
+          cents: number
+          for_order?: string | null
+          id?: never
+          kind: string
+          note: string
+          order_id: string
+          shortfall_id?: number | null
+          user_id: string
+        }
+        Update: {
+          actor?: string | null
+          at?: string
+          cents?: number
+          for_order?: string | null
+          id?: never
+          kind?: string
+          note?: string
+          order_id?: string
+          shortfall_id?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_entries_for_order_fkey"
+            columns: ["for_order"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_entries_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wallet_entries_shortfall_id_fkey"
+            columns: ["shortfall_id"]
+            isOneToOne: false
+            referencedRelation: "order_shortfalls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      admin_add_staff: {
+        Args: {
+          p_display_name: string
+          p_email: string
+          p_role: Database["public"]["Enums"]["staff_role"]
+        }
+        Returns: string
+      }
+      admin_customer_contact: {
+        Args: { p_user: string }
+        Returns: {
+          email: string
+          full_name: string
+          phone: string
+        }[]
+      }
+      admin_customer_kpis: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          blocked: number
+          buyers: number
+          customers: number
+          marketing: number
+          new_this_month: number
+          repeat_buyers: number
+          spent_cents: number
+        }[]
+      }
+      admin_customers: {
+        Args: {
+          p_filter?: string
+          p_limit?: number
+          p_offset?: number
+          p_query?: string
+          p_sort?: string
+          p_user?: string
+        }
+        Returns: {
+          avg_order_cents: number
+          block_reason: string
+          blocked_at: string
+          email_masked: string
+          first_paid_at: string
+          handle: string
+          joined_at: string
+          last_order_at: string
+          last_sign_in_at: string
+          marketing_consent: boolean
+          orders: number
+          paid_orders: number
+          spent_cents: number
+          total_count: number
+          user_id: string
+        }[]
+      }
+      admin_staff: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          created_at: string
+          display_name: string
+          email: string
+          has_authenticator: boolean
+          last_sign_in_at: string
+          role: Database["public"]["Enums"]["staff_role"]
+          user_id: string
+        }[]
+      }
+      am_i_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       bag_clear: { Args: Record<PropertyKey, never>; Returns: Json }
       bag_get: { Args: Record<PropertyKey, never>; Returns: Json }
       bag_handoff_claim: { Args: { p_token: string }; Returns: Json }
@@ -1169,6 +1831,7 @@ export type Database = {
         }
         Returns: number
       }
+      collect_lookup: { Args: { p_code: string }; Returns: Json }
       content_published: {
         Args: { p_key: string }
         Returns: {
@@ -1185,10 +1848,42 @@ export type Database = {
           variant_id: string
         }[]
       }
+      handheld_join: {
+        Args: { p_device: string; p_name: string }
+        Returns: undefined
+      }
+      handheld_open: {
+        Args: { p_device: string; p_name: string }
+        Returns: Json
+      }
+      handheld_remove: { Args: { p_id: number }; Returns: undefined }
       live_special_product_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      location_save: {
+        Args: { p_hours: Json; p_id: string; p_store: Json }
+        Returns: string
+      }
+      my_collect_code: { Args: { p_order: string }; Returns: string }
+      notification_claim: {
+        Args: { p_limit?: number }
+        Returns: {
+          body: string
+          channel: string
+          delivery_id: number
+          email: string
+          href: string
+          needs_action: boolean
+          push_tokens: string[]
+          title: string
+        }[]
+      }
+      notification_settle: {
+        Args: { p_delivery: number; p_error?: string; p_outcome: string }
+        Returns: undefined
+      }
+      notifications_mark_read: { Args: { p_ids?: number[] }; Returns: number }
       order_advance: {
         Args: {
           p_expected: Database["public"]["Enums"]["order_status"]
@@ -1197,23 +1892,57 @@ export type Database = {
         }
         Returns: Database["public"]["Enums"]["order_status"]
       }
+      order_alternative_missing: {
+        Args: { p_order: string; p_position: number; p_reason: string }
+        Returns: Json
+      }
       order_cancel_unpaid: {
         Args: { p_order: string; p_reason: string }
         Returns: Database["public"]["Enums"]["order_status"]
       }
+      order_choose_shortfall: {
+        Args: { p_alternative?: string; p_choice: string; p_shortfall: number }
+        Returns: Json
+      }
+      order_claim: { Args: { p_order: string }; Returns: undefined }
+      order_claim_release: { Args: { p_order: string }; Returns: undefined }
       order_create: {
         Args: {
           p_address: Json
           p_channel: string
+          p_collect_location?: string
           p_contact: Json
           p_delivery_cents: number
           p_fulfilment: string
           p_lines: Json
           p_payment: string
           p_payment_minutes?: number
+          p_use_wallet?: boolean
           p_user: string
         }
         Returns: Json
+      }
+      order_hand_over: {
+        Args: { p_order: string }
+        Returns: Database["public"]["Enums"]["order_status"]
+      }
+      order_pick_reset: { Args: { p_order: string }; Returns: undefined }
+      order_pick_scan: {
+        Args: { p_code: string; p_order: string }
+        Returns: Json
+      }
+      order_pick_scan_held: {
+        Args: { p_code: string; p_order: string }
+        Returns: Json
+      }
+      order_pick_set: {
+        Args: {
+          p_alternative: boolean
+          p_order: string
+          p_position: number
+          p_qty: number
+        }
+        Returns: number
       }
       order_record_payment: {
         Args: {
@@ -1225,6 +1954,30 @@ export type Database = {
         }
         Returns: Json
       }
+      order_report_shortfall: {
+        Args: { p_lines: Json; p_order: string }
+        Returns: number
+      }
+      order_settle_shortfalls: {
+        Args: { p_order?: string }
+        Returns: undefined
+      }
+      order_shortfall_restocked: {
+        Args: { p_shortfall: number }
+        Returns: undefined
+      }
+      push_token_forget: { Args: { p_token: string }; Returns: undefined }
+      push_token_register: {
+        Args: { p_platform: string; p_token: string }
+        Returns: undefined
+      }
+      push_token_remove: { Args: { p_token: string }; Returns: undefined }
+      store_route_quota: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      wallet_balance: { Args: Record<PropertyKey, never>; Returns: number }
+      wallet_withdraw: { Args: { p_cents: number }; Returns: number }
     }
     Enums: {
       cart_status: "active" | "converted" | "abandoned"

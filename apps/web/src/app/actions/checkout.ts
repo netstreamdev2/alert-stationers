@@ -10,9 +10,7 @@ import { readOrder, readOrderAsServer } from "@/lib/orders";
 import { activeProvider, recordPayment } from "@/lib/payments";
 import { shopperDb } from "@/lib/shopper";
 
-export type CheckoutResult =
-  | { ok: true; order: Order }
-  | { ok: false; error: string; fields?: Record<string, string>; signIn?: boolean };
+export type CheckoutResult = { ok: true; order: Order } | { ok: false; error: string; fields?: Record<string, string>; signIn?: boolean };
 
 const SIGN_IN: CheckoutResult = { ok: false, error: "Sign in to check out, so you can track your order.", signIn: true };
 
@@ -51,7 +49,7 @@ export async function payWithTestGateway(number: unknown, outcome: unknown, link
     orderId: order.dbId,
     provider: "mock",
     providerRef: randomUUID(),
-    amountCents: order.totalCents,
+    amountCents: order.totalCents - (order.walletCents ?? 0),
     outcome: outcome === "approve" ? "paid" : "failed",
   });
   if ("error" in result) return { ok: false, error: "We couldn't record that payment. Please try again." };

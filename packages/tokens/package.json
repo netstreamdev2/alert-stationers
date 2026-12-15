@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./map": "./src/map.ts",
     "./theme.css": {
       "style": "./theme.css",
       "default": "./theme.css"

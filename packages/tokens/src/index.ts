@@ -27,6 +27,9 @@ const light = {
   magenta: "#f805f7",
   orchid: "#a7538e",
 
+  /** Navy: maps (roads, the shopper's position) and cool accents. Never the primary action. */
+  navy: "#22304f",
+
   /** Ink surfaces (hero cards, the tab bar). */
   contrast: "#1f1b1e",
   onContrast: "#faf7f2",
@@ -68,6 +71,7 @@ const dark: Palette = {
   pinkPress: "#ff7ab3",
   pinkTint: "#3a1528",
   brand: "#9e1452",
+  navy: "#a9b8d8",
 
   contrast: "#262024",
   onContrast: "#f4eff2",
@@ -151,7 +155,10 @@ export const space = {
   16: 64,
 } as const;
 
-/** Type sizes in points, with the line height each one sets at. */
+/**
+ * Type sizes in points, with the line height each one sets at. Android cuts off whatever falls
+ * outside the line, so the big sizes leave room for the tails of g, p and y (1.26 of the size).
+ */
 export const type = {
   micro: { size: 10, line: 13 },
   caption: { size: 11, line: 15 },
@@ -161,9 +168,9 @@ export const type = {
   label: { size: 15, line: 20 },
   lead: { size: 16, line: 22 },
   title: { size: 17, line: 22 },
-  heading: { size: 22, line: 26 },
-  hero: { size: 28, line: 30 },
-  display: { size: 48, line: 48 },
+  heading: { size: 22, line: 28 },
+  hero: { size: 28, line: 36 },
+  display: { size: 48, line: 60 },
 } as const;
 
 /** Letter spacing for small-caps labels (em, as a fraction of the font size). */

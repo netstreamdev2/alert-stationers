@@ -54,3 +54,16 @@ export async function shopperSession(): Promise<ShopperDb> {
   if (error) throw new SessionUnavailable(error.message);
   return db;
 }
+
+/**
+ * The signed-in account's id (verified by Supabase Auth), or null for guests and visitors. "My"
+ * reads filter by it as well as relying on Row Level Security: the database lets a verified staff
+ * member read every customer's orders and wallet (that's how picking works), so without the filter
+ * their own account pages would list everyone's.
+ */
+export async function ownAccountId(db: ShopperDb): Promise<string | null> {
+  const {
+    data: { user },
+  } = await db.auth.getUser();
+  return user && !user.is_anonymous ? user.id : null;
+}

@@ -186,3 +186,19 @@ export const LogOutIcon = (p: IconProps) => (
     <Path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10" />
   </Icon>
 );
+
+// Delivery and collection (interim; Astra's names: truck, store).
+export const TruckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M2.5 6.5h11v9h-11ZM13.5 9.5h4l3 3.2v2.8h-7" />
+    <Circle cx="6.5" cy="17.5" r="1.8" />
+    <Circle cx="17" cy="17.5" r="1.8" />
+  </Icon>
+);
+export const StoreIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M3.5 9.5 5 4.5h14l1.5 5M9.5 4.5 9 9.5M14.5 4.5l.5 5" />
+    <Path d="M3.5 9.5a2.13 2.13 0 0 0 4.25 0 2.13 2.13 0 0 0 4.25 0 2.13 2.13 0 0 0 4.25 0 2.13 2.13 0 0 0 4.25 0" />
+    <Path d="M5 11.5V20h14v-8.5M10 20v-4.5h4V20" />
+  </Icon>
+);

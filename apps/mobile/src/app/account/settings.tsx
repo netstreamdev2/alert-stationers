@@ -2,10 +2,11 @@ import { toLocalPhone } from "@alert/core/orders";
 import { formatDateTimeSA } from "@alert/core/time";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassCard, MenuGroup, MenuRow } from "@/components/account-ui";
 import { Button, Label, LoadingState, ScreenHeader } from "@/components/chrome";
+import { FormScroll } from "@/components/form-scroll";
 import { Field } from "@/components/field";
 import { DocumentIcon, ShieldLockIcon } from "@/components/icons";
 import { Text } from "@/components/text";
@@ -42,9 +43,9 @@ function SettingsForm({ email, profile }: { email: string; profile: Profile }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <View style={styles.screen}>
       <ScreenHeader title="Account settings" back />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space[10] }]} keyboardShouldPersistTaps="handled">
+      <FormScroll style={styles.content} paddingBottom={insets.bottom + space[10]}>
         <View style={styles.group}>
           <Label>Your details</Label>
           <GlassCard>
@@ -114,8 +115,8 @@ function SettingsForm({ email, profile }: { email: string; profile: Profile }) {
             Deleting your account: under POPIA you can ask for your information to be deleted. A way to do it yourself, right here, is coming.
           </Text>
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScroll>
+    </View>
   );
 }
 

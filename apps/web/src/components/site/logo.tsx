@@ -11,18 +11,18 @@ export function Logo({
   className,
   preload = false,
   tone = "paper",
+  linked = true,
 }: {
   className?: string;
   preload?: boolean;
   /** "contrast" on ink surfaces: the typed wordmark turns light. The client's badge is never recoloured. */
   tone?: "paper" | "contrast";
+  /** False where leaving the page would lose the shopper's place, like while paying. */
+  linked?: boolean;
 }) {
-  return (
-    <Link
-      href="/"
-      aria-label="Alert Stationers, home"
-      className={cn("inline-flex shrink-0 items-center gap-2.5 rounded-full", className)}
-    >
+  const shape = cn("inline-flex shrink-0 items-center gap-2.5 rounded-full", className);
+  const lockup = (
+    <>
       <Image
         src="/brand/logo-badge.svg"
         alt=""
@@ -35,6 +35,15 @@ export function Logo({
         <span className={cn("block", tone === "contrast" ? "text-pink-bright" : "text-pink")}>ALERT</span>
         <span className={cn("block", tone === "contrast" ? "text-on-contrast" : "text-ink")}>STATIONERS</span>
       </span>
+    </>
+  );
+  return linked ? (
+    <Link href="/" aria-label="Alert Stationers, home" className={shape}>
+      {lockup}
     </Link>
+  ) : (
+    <span role="img" aria-label="Alert Stationers" className={shape}>
+      {lockup}
+    </span>
   );
 }

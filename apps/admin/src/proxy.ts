@@ -1,6 +1,7 @@
 import type { Database } from "@alert/db/types";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { ADMIN_AUTH_COOKIE } from "@/lib/supabase/cookie";
 
 /**
  * Runs before every admin page: refreshes the session cookie and sends anyone without a session
@@ -13,6 +14,7 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: { name: ADMIN_AUTH_COOKIE },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (toSet) => {

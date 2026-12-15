@@ -16,6 +16,11 @@ export default async function MfaPage() {
   const { data: aal } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel === "aal2") redirect("/");
 
+  // Staff rows are hidden until MFA passes, so ask the database the one question it answers before
+  // then. Shoppers who wander in are sent away before they're offered authenticator set-up.
+  const { data: isStaff } = await db.rpc("am_i_staff");
+  if (isStaff !== true) redirect("/not-staff");
+
   const { data: factors } = await db.auth.mfa.listFactors();
   const verified = factors?.totp.find((f) => f.status === "verified");
 

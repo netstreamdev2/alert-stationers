@@ -12,7 +12,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Move an order to its next step. The database checks the role, MFA and that the step is valid. */
 export async function advanceOrder(orderId: unknown, expected: unknown, note: unknown): Promise<StaffActionResult> {
   await requireStaff(["order_handler"]);
-  if (typeof orderId !== "string" || !UUID.test(orderId) || typeof expected !== "string") return { ok: false, error: "Something went wrong." };
+  if (typeof orderId !== "string" || !UUID.test(orderId) || typeof expected !== "string")
+    return { ok: false, error: "Something went wrong." };
   const db = await staffDb();
   const { error } = await db.rpc("order_advance", {
     p_order: orderId,
@@ -39,4 +40,200 @@ export async function cancelUnpaidOrder(orderId: unknown, reason: unknown): Prom
   if (error) return { ok: false, error: error.code === "PT409" ? "This order is no longer unpaid." : "Couldn't cancel the order." };
   revalidatePath("/orders", "layout");
   return { ok: true };
+}
+
+/** Takes an order off whoever is picking it, so someone else can. Their counts stay. */
+export async function releaseClaim(orderId: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof orderId !== "string" || !UUID.test(orderId)) return { ok: false, error: "Something went wrong." };
+  const db = await staffDb();
+  const { error } = await db.rpc("order_claim_release", { p_order: orderId });
+  if (error) return { ok: false, error: "Couldn't free the order. Try again." };
+  revalidatePath("/orders", "layout");
+  return { ok: true };
+}
+
+// ─── Missing items found while packing ────────────────────────────────────────────────────────
+
+export type ReportLine = { position: number; missing: number; alternative: string | null; reason: "missing" | "out_of_stock" };
+
+/** Reports what isn't on the shelf. The database corrects stock and gives the customer 24 hours to choose. */
+export async function reportShortfall(orderId: unknown, lines: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof orderId !== "string" || !UUID.test(orderId) || !Array.isArray(lines) || lines.length > 200)
+    return { ok: false, error: "Something went wrong." };
+  const clean: ReportLine[] = [];
+  for (const raw of lines as unknown[]) {
+    const l = raw as Partial<ReportLine>;
+    if (!Number.isInteger(l.position) || !Number.isInteger(l.missing) || l.missing! < 0 || l.missing! > 999)
+      return { ok: false, error: "Something went wrong." };
+    if (l.alternative !== null && l.alternative !== undefined && !(typeof l.alternative === "string" && UUID.test(l.alternative)))
+      return { ok: false, error: "Something went wrong." };
+    if (l.reason !== undefined && l.reason !== "missing" && l.reason !== "out_of_stock")
+      return { ok: false, error: "Something went wrong." };
+    clean.push({ position: l.position!, missing: l.missing!, alternative: l.alternative ?? null, reason: l.reason ?? "missing" });
+  }
+  const db = await staffDb();
+  const { error } = await db.rpc("order_report_shortfall", { p_order: orderId, p_lines: clean });
+  if (error) {
+    return {
+      ok: false,
+      error:
+        error.code === "PT409"
+          ? "This order changed while you were packing. It's been reloaded."
+          : error.code === "PT422"
+            ? error.message
+            : "Couldn't report it. Try again.",
+    };
+  }
+  revalidatePath("/orders", "layout");
+  return { ok: true };
+}
+
+/**
+ * The alternative the customer chose isn't on the shelf either. The database undoes the swap (stock
+ * and wallet), and the customer chooses again. Returns how many were already in the box: they go back.
+ */
+export async function reportAlternativeMissing(
+  orderId: unknown,
+  position: unknown,
+  reason: unknown,
+): Promise<{ ok: true; found: number } | { ok: false; error: string }> {
+  await requireStaff(["order_handler"]);
+  if (
+    typeof orderId !== "string" ||
+    !UUID.test(orderId) ||
+    !Number.isInteger(position) ||
+    (position as number) < 0 ||
+    (reason !== "missing" && reason !== "out_of_stock")
+  )
+    return { ok: false, error: "Something went wrong." };
+  const db = await staffDb();
+  const { data, error } = await db.rpc("order_alternative_missing", { p_order: orderId, p_position: position as number, p_reason: reason });
+  if (error) {
+    return {
+      ok: false,
+      error:
+        error.code === "PT404" || error.code === "PT409"
+          ? "This order changed while you were packing. It's been reloaded."
+          : "Couldn't report it. Try again.",
+    };
+  }
+  revalidatePath("/orders", "layout");
+  const found = (data as { found?: unknown } | null)?.found;
+  return { ok: true, found: typeof found === "number" ? found : 0 };
+}
+
+export type Alternative = { variantId: string; name: string; sku: string; priceCents: number; available: number; image: string | null };
+
+/** Finds an item by SKU or barcode to offer instead, with what's free to sell. */
+export async function lookupAlternative(code: unknown): Promise<{ ok: true; item: Alternative } | { ok: false; error: string }> {
+  await requireStaff(["order_handler"]);
+  const value = typeof code === "string" ? code.trim().toUpperCase() : "";
+  if (!/^[A-Z0-9-]{3,40}$/.test(value)) return { ok: false, error: "Scan or type a SKU or barcode." };
+  const db = await staffDb();
+  const { data: v } = await db
+    .from("variants")
+    .select("id, sku, option_label, price_cents, image, active, products(name, price_cents, image, status)")
+    .or(`sku.eq.${value},barcode.eq.${/^\d+$/.test(value) ? value : "0"}`)
+    .limit(1)
+    .maybeSingle();
+  if (!v?.products || !v.active || v.products.status !== "active") return { ok: false, error: "No item on sale has that code." };
+  const { data: stock } = await db.rpc("get_availability", { p_variant_ids: [v.id] });
+  return {
+    ok: true,
+    item: {
+      variantId: v.id,
+      sku: v.sku,
+      name: v.option_label ? `${v.products.name} · ${v.option_label}` : v.products.name,
+      priceCents: v.price_cents ?? v.products.price_cents,
+      available: stock?.[0]?.available ?? 0,
+      image: v.image ?? v.products.image,
+    },
+  };
+}
+
+/** Records the customer's choice for them, say when they phone in. */
+export async function chooseForCustomer(shortfallId: unknown, choice: unknown, alternative?: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (
+    typeof shortfallId !== "number" ||
+    !Number.isInteger(shortfallId) ||
+    (choice !== "alternative" && choice !== "wait" && choice !== "refund") ||
+    (choice === "alternative" && !(typeof alternative === "string" && UUID.test(alternative)))
+  ) {
+    return { ok: false, error: "Something went wrong." };
+  }
+  const db = await staffDb();
+  const { error } = await db.rpc("order_choose_shortfall", {
+    p_shortfall: shortfallId,
+    p_choice: choice,
+    ...(choice === "alternative" && typeof alternative === "string" ? { p_alternative: alternative } : {}),
+  });
+  if (error)
+    return { ok: false, error: error.code === "PT409" || error.code === "PT422" ? error.message : "Couldn't save the choice. Try again." };
+  revalidatePath("/orders", "layout");
+  return { ok: true };
+}
+
+/** A waited-for item has arrived: it goes in the box and is sold from stock. */
+export async function markRestocked(shortfallId: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof shortfallId !== "number" || !Number.isInteger(shortfallId)) return { ok: false, error: "Something went wrong." };
+  const db = await staffDb();
+  const { error } = await db.rpc("order_shortfall_restocked", { p_shortfall: shortfallId });
+  if (error) return { ok: false, error: error.code === "PT409" ? error.message : "Couldn't update it. Try again." };
+  revalidatePath("/orders", "layout");
+  return { ok: true };
+}
+
+// ─── Picking ─────────────────────────────────────────────────────────────────────────────────
+// Counts live in the database, so a phone scanning the shelf and this page see the same list. The
+// database refuses counts past what a line needs and anything not in the order; its words for that
+// are written for pickers.
+const PICK_CODES = new Set(["PT404", "PT409", "PT422"]);
+const pickError = (error: { code: string; message: string }) =>
+  PICK_CODES.has(error.code) ? error.message : "Couldn't save the count. Check the connection and try again.";
+
+export async function setPick(orderId: unknown, position: unknown, alternative: unknown, qty: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (
+    typeof orderId !== "string" ||
+    !UUID.test(orderId) ||
+    typeof position !== "number" ||
+    !Number.isInteger(position) ||
+    typeof alternative !== "boolean" ||
+    typeof qty !== "number" ||
+    !Number.isInteger(qty) ||
+    qty < 0 ||
+    qty > 9999
+  ) {
+    return { ok: false, error: "Something went wrong." };
+  }
+  const db = await staffDb();
+  const { error } = await db.rpc("order_pick_set", { p_order: orderId, p_position: position, p_alternative: alternative, p_qty: qty });
+  return error ? { ok: false, error: pickError(error) } : { ok: true };
+}
+
+export type ScanResult =
+  { ok: true; position: number; alternative: boolean; name: string; qty: number; need: number } | { ok: false; error: string };
+
+export async function scanPick(orderId: unknown, code: unknown): Promise<ScanResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof orderId !== "string" || !UUID.test(orderId) || typeof code !== "string" || code.length > 64) {
+    return { ok: false, error: "Something went wrong." };
+  }
+  const db = await staffDb();
+  const { data, error } = await db.rpc("order_pick_scan", { p_order: orderId, p_code: code });
+  if (error) return { ok: false, error: pickError(error) };
+  const r = data as { position: number; alternative: boolean; name: string; qty: number; need: number };
+  return { ok: true, position: r.position, alternative: r.alternative, name: r.name, qty: r.qty, need: r.need };
+}
+
+export async function resetPicks(orderId: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof orderId !== "string" || !UUID.test(orderId)) return { ok: false, error: "Something went wrong." };
+  const db = await staffDb();
+  const { error } = await db.rpc("order_pick_reset", { p_order: orderId });
+  return error ? { ok: false, error: pickError(error) } : { ok: true };
 }

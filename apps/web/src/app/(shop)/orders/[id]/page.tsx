@@ -7,10 +7,15 @@ import { PhoneBar } from "@/components/account/account-page";
 import { AccountShell } from "@/components/account/account-shell";
 import { ChevronRightIcon } from "@/components/icons";
 import { OrderAutoRefresh } from "@/components/orders/order-auto-refresh";
+import { OrderLive } from "@/components/orders/order-live";
 import { dateTimeSA, OrderFacts, OrderLines, OrderTotals } from "@/components/orders/order-details";
 import { OrderTracker } from "@/components/orders/order-tracker";
+import { CollectPassPanel } from "@/components/orders/collect-pass";
+import { ShortfallCard } from "@/components/orders/shortfall-card";
 import { Breadcrumbs, ButtonLink } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
+import { cn } from "@/lib/cn";
+import { collectPassFor } from "@/lib/collect-pass";
 import { readOrder } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
@@ -41,12 +46,14 @@ async function OrderView({
   const order = await readOrder(id);
   if (!order) notFound();
   const confirming = returned && !order.paidAt && !order.cancelledAt && !order.failedAt;
+  const pass = await collectPassFor(order);
 
   return (
     <>
+      <OrderLive number={order.id} active={!order.cancelledAt && !["delivered", "collected"].includes(order.status ?? "")} />
       <OrderAutoRefresh
         active={!order.cancelledAt && !["delivered", "collected"].includes(order.status ?? "")}
-        every={confirming ? 3_000 : 20_000}
+        every={confirming ? 3_000 : 60_000}
       />
       <PhoneBar title={order.id} back={{ href: "/account/orders", label: "Back to your orders" }} titleIsHeading={false} />
       <div className="hidden lg:block">
@@ -65,7 +72,16 @@ async function OrderView({
           <p className="mb-5 text-[14px] text-muted">
             Order <span className="font-semibold text-ink">{order.id}</span> · Placed {dateTimeSA(order.placedAt)}
           </p>
+          {order.shortfalls.length > 0 ? (
+            <ShortfallCard
+              shortfalls={order.shortfalls}
+              status={order.status}
+              nowMs={order.readAtMs}
+              deadlines={Object.fromEntries(order.shortfalls.map((s) => [s.id, dateTimeSA(s.decideBy)]))}
+            />
+          ) : null}
           <OrderTracker order={order} headingAs="h1" />
+          {pass ? <CollectPassPanel orderNumber={order.id} pass={pass} store={order.collectStore} /> : null}
           {confirming ? (
             <p role="status" className="mt-6 text-[15px] font-medium text-ink-soft">
               Confirming your payment with PayFast. This page updates by itself.
@@ -76,7 +92,7 @@ async function OrderView({
             </div>
           ) : null}
           <div className="mt-10 border-t border-ink/10 pt-6">
-            <OrderFacts order={order} />
+            <OrderFacts order={order} store={order.collectStore} />
           </div>
         </section>
 
@@ -85,12 +101,26 @@ async function OrderView({
             In this order
           </h2>
           <div className="mt-2">
-            <OrderLines order={order} />
+            <OrderLines order={order} shortfalls={order.shortfalls} />
           </div>
           <div className="mt-2 border-t border-ink/10 pt-4">
-            <OrderTotals order={order} />
+            <OrderTotals order={order} shortfalls={order.shortfalls} />
           </div>
-          <Link href="/account/help" className="mt-8 flex items-center justify-between gap-3 border-y border-ink/10 py-4 text-[15px] font-semibold hover:text-pink">
+          {order.paidAt ? (
+            <a
+              href={`/api/v1/orders/${order.id}/invoice`}
+              target="_blank"
+              rel="noopener"
+              className="mt-8 flex items-center justify-between gap-3 border-t border-ink/10 py-4 text-[15px] font-semibold hover:text-pink"
+            >
+              Invoice (PDF)
+              <ChevronRightIcon className="size-4 shrink-0 text-ink/30" />
+            </a>
+          ) : null}
+          <Link
+            href="/account/help"
+            className={cn("flex items-center justify-between gap-3 border-y border-ink/10 py-4 text-[15px] font-semibold hover:text-pink", !order.paidAt && "mt-8")}
+          >
             Need help with this order?
             <ChevronRightIcon className="size-4 shrink-0 text-ink/30" />
           </Link>

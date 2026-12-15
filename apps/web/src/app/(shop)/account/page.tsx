@@ -14,6 +14,8 @@ import { currentAccount, readProfile, type Account, type ShopperProfile } from "
 import { getCatalogue } from "@/lib/catalogue";
 import { cn } from "@/lib/cn";
 import { readOrders, type ShopperOrder } from "@/lib/orders";
+import { readUnreadAlerts, type Alert } from "@/lib/alerts";
+import { readWalletBalance } from "@/lib/wallet";
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -43,14 +45,19 @@ function progressOf(order: ShopperOrder): OrderProgress {
 async function Overview() {
   const account = await currentAccount();
   if (!account) return <GuestPitch />;
-  const [profile, orders] = await Promise.all([readProfile(account), readOrders()]);
+  const [profile, orders, walletCents, alerts] = await Promise.all([
+    readProfile(account),
+    readOrders(),
+    readWalletBalance(),
+    readUnreadAlerts().catch(() => ({ count: 0, latest: null })),
+  ]);
   const inProgress = orders.filter((o) => o.paidAt && !progressOf(o).final).length;
   const latest = orders[0];
 
   return (
     <>
       {/* Phones: the account is a list, like a chat app's; each row opens its section full screen. */}
-      <PhoneList account={account} profile={profile} orders={orders} inProgress={inProgress} />
+      <PhoneList account={account} profile={profile} orders={orders} inProgress={inProgress} walletCents={walletCents} alerts={alerts} />
 
       <div className="hidden lg:block">
         <Greeting account={account} profile={profile} />
@@ -60,7 +67,7 @@ async function Overview() {
           <ul aria-label="At a glance" className="grid grid-cols-3 divide-x divide-ink/10 border-y border-ink/10">
             <Stat href="/account/orders" label="Orders" value={String(orders.length)} />
             <Stat href="/account/orders" label="In progress" value={String(inProgress)} />
-            <Stat href="/account/credits" label="Store credit" value={formatRand(0)} />
+            <Stat href="/account/credits" label="Wallet" value={formatRand(walletCents)} />
           </ul>
         </div>
       </div>
@@ -87,12 +94,34 @@ interface Row {
   previewTone?: "pink";
 }
 
-function PhoneList({ account, profile, orders, inProgress }: { account: Account; profile: ShopperProfile; orders: ShopperOrder[]; inProgress: number }) {
+function PhoneList({
+  account,
+  profile,
+  orders,
+  inProgress,
+  walletCents,
+  alerts,
+}: {
+  account: Account;
+  profile: ShopperProfile;
+  orders: ShopperOrder[];
+  inProgress: number;
+  walletCents: number;
+  alerts: { count: number; latest: Alert | null };
+}) {
   const name = profile.fullName?.trim() || null;
   const missing = [!name && "name", !profile.phone && "mobile number"].filter(Boolean) as string[];
   const latest = orders[0];
   const paid = orders.filter((o) => o.paidAt).length;
   const live: Record<string, Partial<Row>> = {
+    "/account/alerts": alerts.latest
+      ? {
+          preview: alerts.latest.title,
+          meta: dayMonth(alerts.latest.at),
+          ...(alerts.count > 0 ? { note: `${alerts.count} new` } : {}),
+          ...(alerts.latest.needsAction && !alerts.latest.read ? { previewTone: "pink" as const } : {}),
+        }
+      : { preview: "Nothing yet" },
     "/account/orders": latest
       ? {
           preview: `${latest.id} · ${ORDER_HEADLINES[progressOf(latest).status]}`,
@@ -103,7 +132,7 @@ function PhoneList({ account, profile, orders, inProgress }: { account: Account;
     "/account/invoices": {
       preview: paid > 0 ? `${paid} paid ${paid === 1 ? "order" : "orders"}, each with proof of purchase` : "None yet",
     },
-    "/account/credits": { preview: `Store credit ${formatRand(0)}` },
+    "/account/credits": { preview: walletCents > 0 ? `${formatRand(walletCents)} in your wallet` : "Nothing in it right now" },
     ...(missing.length > 0
       ? {
           "/account/settings": {
@@ -145,7 +174,9 @@ function PhoneList({ account, profile, orders, inProgress }: { account: Account;
                         {row.meta ? <span className="shrink-0 text-[12px] text-muted">{row.meta}</span> : null}
                       </span>
                       <span className="mt-0.5 flex items-baseline justify-between gap-3">
-                        <span className={cn("truncate text-[14px]", row.previewTone === "pink" ? "font-semibold text-pink" : "text-muted")}>{row.preview}</span>
+                        <span className={cn("truncate text-[14px]", row.previewTone === "pink" ? "font-semibold text-pink" : "text-muted")}>
+                          {row.preview}
+                        </span>
                         {row.note ? <span className="shrink-0 text-[12px] font-bold text-pink">{row.note}</span> : null}
                       </span>
                     </span>
@@ -201,7 +232,10 @@ function Greeting({ account, profile }: { account: Account; profile: ShopperProf
         <PencilMascot name="account-mascot" className="-mb-3 hidden h-44 w-auto sm:block lg:h-52" />
       </div>
       {missing.length > 0 ? (
-        <Link href="/account/settings" className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-semibold text-pink underline-offset-4 hover:underline">
+        <Link
+          href="/account/settings"
+          className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-semibold text-pink underline-offset-4 hover:underline"
+        >
           <span>Add {missing.join(" and ")}, and checkout fills itself in.</span>
           <ChevronRightIcon className="size-4 shrink-0" />
         </Link>
@@ -249,9 +283,12 @@ async function LatestOrder({ order }: { order: ShopperOrder }) {
 
       <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <div className="min-w-0">
-          <h2 className={cn("type-display text-[1.875rem] font-extrabold leading-tight sm:text-[2.25rem]", tone)}>{ORDER_HEADLINES[progress.status]}</h2>
+          <h2 className={cn("type-display text-[1.875rem] font-extrabold leading-tight sm:text-[2.25rem]", tone)}>
+            {ORDER_HEADLINES[progress.status]}
+          </h2>
           <p className="mt-1.5 text-[15px] text-ink-soft">
-            {items} {items === 1 ? "item" : "items"} · {formatRand(order.totalCents)} · {order.method === "collect" ? "Collect in store" : "Courier delivery"}
+            {items} {items === 1 ? "item" : "items"} · {formatRand(order.totalCents)} ·{" "}
+            {order.method === "collect" ? "Collect in store" : "Courier delivery"}
           </p>
         </div>
         <ul className="flex -space-x-3" aria-label="In this order">
@@ -259,7 +296,10 @@ async function LatestOrder({ order }: { order: ShopperOrder }) {
             <li
               key={t.key}
               title={t.name}
-              className={cn("relative size-16 overflow-hidden rounded-tile ring-2 ring-paper sm:size-[4.5rem]", TILE_TINTS[i % TILE_TINTS.length])}
+              className={cn(
+                "relative size-16 overflow-hidden rounded-tile ring-2 ring-paper sm:size-[4.5rem]",
+                TILE_TINTS[i % TILE_TINTS.length],
+              )}
             >
               {t.image ? (
                 <Image src={t.image} alt={t.name} fill sizes="72px" className="product-shot object-contain p-1.5" />
@@ -316,7 +356,10 @@ async function LatestOrder({ order }: { order: ShopperOrder }) {
 function Stat({ href, label, value }: { href: string; label: string; value: string }) {
   return (
     <li className="min-w-0">
-      <Link href={href} className="group/stat block h-full py-5 pl-4 transition-colors hover:text-pink sm:py-6 sm:pl-7 [li:first-child_&]:pl-0">
+      <Link
+        href={href}
+        className="group/stat block h-full py-5 pl-4 transition-colors hover:text-pink sm:py-6 sm:pl-7 [li:first-child_&]:pl-0"
+      >
         <span className="block text-[13px] font-semibold text-muted">{label}</span>
         <span className="type-display mt-1 flex items-center gap-1 truncate text-[1.5rem] font-extrabold tabular-nums sm:text-[2rem]">
           {value}
@@ -345,7 +388,9 @@ function GuestPitch() {
       <section className="group mascot-hello grid grid-cols-1 items-end pt-5 lg:pt-0 gap-6 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
           <p className="text-[14px] font-bold text-pink">Your account</p>
-          <h1 className="type-display mt-2 text-[2rem] font-extrabold leading-[0.95] tracking-tight sm:text-[3.25rem]">Track orders, ask for returns.</h1>
+          <h1 className="type-display mt-2 text-[2rem] font-extrabold leading-[0.95] tracking-tight sm:text-[3.25rem]">
+            Track orders, ask for returns.
+          </h1>
           <p className="mt-4 max-w-[46ch] text-[15px] text-ink-soft">
             Sign in with a code we email you. No password, you stay signed in on this device, and your bag comes with you.
           </p>

@@ -1,22 +1,24 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Label, ScreenHeader } from "@/components/chrome";
+import { FormScroll } from "@/components/form-scroll";
 import { Field } from "@/components/field";
 import { SocialSignIn } from "@/components/social-sign-in";
 import { Press } from "@/components/press";
 import { Text } from "@/components/text";
 import { startSignIn, useFinishSignIn, useGoogleSignIn, type PendingSignIn } from "@/lib/account";
+import { isPickerApp } from "@/lib/variant";
 import { space, useColors } from "@/theme";
 
 /** Where to go after signing in: only screens in this app. */
-const APP_PATHS = new Set(["/checkout", "/account", "/bag", "/wishlist"]);
+const APP_PATHS = new Set(["/checkout", "/account", "/bag", "/wishlist", "/pick"]);
 
 export default function SignIn() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ next?: string }>();
-  const next = params.next && APP_PATHS.has(params.next) ? params.next : "/account";
+  const next = params.next && APP_PATHS.has(params.next) ? params.next : isPickerApp ? "/pick" : "/account";
   const finish = useFinishSignIn();
   const googleSignIn = useGoogleSignIn();
   const c = useColors();
@@ -58,10 +60,10 @@ export default function SignIn() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <View style={styles.screen}>
       <ScreenHeader title="Sign in" back />
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space[8] }]} keyboardShouldPersistTaps="handled">
-        <Label>Your account</Label>
+      <FormScroll style={styles.body} paddingBottom={insets.bottom + space[8]}>
+        <Label>{isPickerApp ? "Staff" : "Your account"}</Label>
         <Text size="hero" weight="extrabold" display accessibilityRole="header">
           Sign in{" "}
           <Text accent size="hero" color="pink">
@@ -69,7 +71,9 @@ export default function SignIn() {
           </Text>
         </Text>
         <Text size="bodyLg" color="inkSoft">
-          No password to remember. We&rsquo;ll email you a code once, and you stay signed in on this phone until you sign out. Your bag comes with you.
+          {isPickerApp
+            ? "We'll email you a code. Use the address the store has on its staff list, then your authenticator code."
+            : "No password to remember. We'll email you a code once, and you stay signed in on this phone until you sign out. Your bag comes with you."}
         </Text>
 
         {pending ? (
@@ -108,14 +112,18 @@ export default function SignIn() {
           </View>
         ) : (
           <View style={styles.form}>
-            <SocialSignIn onGoogle={() => void google()} busy={busy} />
-            <View style={styles.or} accessible={false} importantForAccessibility="no-hide-descendants">
-              <View style={[styles.rule, { backgroundColor: c.line }]} />
-              <Text size="caption" weight="semibold" color="muted">
-                OR
-              </Text>
-              <View style={[styles.rule, { backgroundColor: c.line }]} />
-            </View>
+            {isPickerApp ? null : (
+              <>
+                <SocialSignIn onGoogle={() => void google()} busy={busy} />
+                <View style={styles.or} accessible={false} importantForAccessibility="no-hide-descendants">
+                  <View style={[styles.rule, { backgroundColor: c.line }]} />
+                  <Text size="caption" weight="semibold" color="muted">
+                    OR
+                  </Text>
+                  <View style={[styles.rule, { backgroundColor: c.line }]} />
+                </View>
+              </>
+            )}
             <Field
               label="Email"
               value={email}
@@ -128,13 +136,15 @@ export default function SignIn() {
               error={error ?? undefined}
             />
             <Button label={busy ? "Sending…" : "Email me a code"} onPress={() => void send()} />
-            <Text size="caption" color="muted" align="center">
-              We only use your email for your account and orders unless you say otherwise.
-            </Text>
+            {isPickerApp ? null : (
+              <Text size="caption" color="muted" align="center">
+                We only use your email for your account and orders unless you say otherwise.
+              </Text>
+            )}
           </View>
         )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormScroll>
+    </View>
   );
 }
 

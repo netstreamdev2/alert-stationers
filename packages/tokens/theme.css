@@ -29,6 +29,8 @@
   /* Exact logo colours (master SVG). Magenta is decorative only: never text */
   --magenta: #f805f7;
   --orchid: #a7538e;
+  /* Navy: maps and cool accents, never the primary action. */
+  --navy: #22304f;
 
   /* Ink surfaces (hero cards) */
   --contrast: #1f1b1e;
@@ -85,6 +87,7 @@
     --pink-press: #ff7ab3;
     --pink-tint: #3a1528;
     --brand: #9e1452;
+    --navy: #a9b8d8;
 
     --contrast: #262024;
     --on-contrast: #f4eff2;
@@ -137,6 +140,7 @@
   --color-tint-sand: var(--tint-sand);
   --color-tint-sage: var(--tint-sage);
   --color-tint-sky: var(--tint-sky);
+  --color-navy: var(--navy);
   --color-tint-lilac: var(--tint-lilac);
   --color-tint-butter: var(--tint-butter);
   --color-success: var(--success);
@@ -309,4 +313,111 @@
   mask:
     radial-gradient(circle at 0 50%, transparent 1rem, #000 calc(1rem + 0.5px)) left / 51% 100% no-repeat,
     radial-gradient(circle at 100% 50%, transparent 1rem, #000 calc(1rem + 0.5px)) right / 51% 100% no-repeat;
+}
+
+/* ------------------------- Store map pins -------------------------
+   Drawn by the store map (admin, web, the app's embedded map). Flat: a pink head with a paper
+   ring on a short stem. The selected pin grows and shows its name on a crisp ink tag. */
+.store-pin {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 2rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 160ms var(--e-glide);
+  transform-origin: 50% 100%;
+}
+.store-pin-head {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--brand);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.store-pin-head::after {
+  content: "";
+  position: absolute;
+  inset: 0.5rem;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.store-pin-label {
+  position: absolute;
+  left: calc(100% + 0.25rem);
+  top: 0.125rem;
+  display: none;
+  white-space: nowrap;
+  border-radius: 0.375rem;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.25rem 0.5rem;
+  font-size: 12px;
+  font-weight: 700;
+}
+.store-pin:hover .store-pin-label,
+.store-pin:focus-visible .store-pin-label,
+.store-pin.is-selected .store-pin-label {
+  display: block;
+}
+.store-pin.is-selected {
+  transform: scale(1.2);
+  z-index: 2;
+}
+.store-pin:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+/* The pin staff drag to a store's door: bigger, with a ring that says "move me". */
+.store-pin.is-editing {
+  cursor: grab;
+  transform: scale(1.3);
+}
+.store-pin.is-editing .store-pin-head {
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 9px color-mix(in oklab, var(--brand) 22%, transparent);
+}
+.store-pin.is-dragging {
+  cursor: grabbing;
+  transform: scale(1.3) translateY(-6px);
+}
+/* Where the shopper is: a navy dot on a paper ring, with a slow halo. */
+.me-dot {
+  position: relative;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--navy);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.me-dot::before {
+  content: "";
+  position: absolute;
+  inset: -0.5rem;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--navy) 18%, transparent);
+  animation: me-halo 2.4s var(--e-glide) infinite;
+}
+@keyframes me-halo {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-pin {
+    transition: none;
+  }
+  .me-dot::before {
+    animation: none;
+  }
 }

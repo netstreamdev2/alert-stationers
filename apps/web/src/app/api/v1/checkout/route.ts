@@ -6,7 +6,8 @@ import { signPayLink } from "@/lib/order-links";
 /**
  * POST /api/v1/checkout: the app's checkout. The shopper's own access token comes as a bearer
  * token; Supabase Auth verifies it, guests are refused, and the order is placed as that shopper by
- * the same code the website uses. The answer includes a short-lived payment link for that order.
+ * the same code the website uses. The answer includes a short-lived payment link for that order,
+ * unless the wallet paid for all of it.
  */
 export async function POST(request: Request) {
   const token = request.headers.get("authorization")?.match(/^Bearer (\S{20,4096})$/)?.[1];
@@ -26,9 +27,15 @@ export async function POST(request: Request) {
   const placed = await placeOrder(db, { id: user.id, email: user.email, createdAt: user.created_at }, details, "app");
   if (!placed.ok) return Response.json({ error: placed.error, fields: placed.fields ?? {} }, { status: 422 });
 
+  // Paid in full from the wallet: nothing to pay, so no payment page.
+  if (placed.paid) return Response.json({ number: placed.number, paid: true }, { headers: { "Cache-Control": "no-store" } });
   const origin = new URL(request.url).origin;
   return Response.json(
-    { number: placed.number, payUrl: `${origin}/checkout/pay/${placed.number}?t=${encodeURIComponent(signPayLink(placed.number))}` },
+    {
+      number: placed.number,
+      paid: false,
+      payUrl: `${origin}/checkout/pay/${placed.number}?t=${encodeURIComponent(signPayLink(placed.number))}`,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

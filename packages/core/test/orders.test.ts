@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_STEP_MS, deliveryFeeCents, orderProgress, toE164Phone, toLocalPhone, vatIncludedCents } from "../src/orders";
-import { checkoutSchema, fieldErrors } from "../src/orders-schema";
+import { checkoutSchema, fieldErrors, orderDetailsSchema } from "../src/orders-schema";
 
 const paidAt = "2026-11-11T08:00:00.000Z";
 const t0 = Date.parse(paidAt);
@@ -64,6 +64,17 @@ describe("checkout validation", () => {
   it("needs an address for delivery but not for collection", () => {
     expect(checkoutSchema.safeParse({ method: "courier", payment: "card", contact }).success).toBe(false);
     expect(checkoutSchema.safeParse({ method: "collect", payment: "eft", contact }).success).toBe(true);
+  });
+
+  it("makes a real collection name its store, and only a real store id", () => {
+    const store = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+    const collect = { method: "collect", payment: "payfast", contact };
+    const missing = orderDetailsSchema.safeParse(collect);
+    expect(missing.success).toBe(false);
+    if (!missing.success) expect(fieldErrors(missing.error).storeId).toBe("Choose a store to collect from");
+    expect(orderDetailsSchema.safeParse({ ...collect, storeId: store }).success).toBe(true);
+    expect(orderDetailsSchema.safeParse({ ...collect, storeId: "durban-1" }).success).toBe(false);
+    expect(orderDetailsSchema.safeParse({ method: "courier", payment: "payfast", contact, address }).success).toBe(true);
   });
 
   it("gives field-level messages", () => {

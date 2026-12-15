@@ -8,7 +8,7 @@ import type { CatalogueResponse, PublicProduct } from "@alert/core/public";
 import { bagSnapshotSchema, describeNotice, describeRefreshNotice, type BagSnapshot } from "@alert/db/bag";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
-import { db, ensureSession, hasSession } from "./supabase";
+import { db, ensureSession, hasSession, liveChannel } from "./supabase";
 
 const BAG_KEY = ["bag"] as const;
 const EMPTY: BagSnapshot = { cartId: null, holdsExpireAt: null, lines: [], notices: [] };
@@ -55,8 +55,7 @@ export function useBagSync() {
   const cartId = data?.cartId ?? null;
   useEffect(() => {
     if (!cartId) return;
-    const channel = db
-      .channel(`bag-${cartId}`)
+    const channel = liveChannel(`bag-${cartId}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "carts", filter: `id=eq.${cartId}` }, () => {
         void client.invalidateQueries({ queryKey: BAG_KEY });
       })

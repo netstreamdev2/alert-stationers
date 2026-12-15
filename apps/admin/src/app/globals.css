@@ -7,3 +7,135 @@
     scrollbar-gutter: stable;
   }
 }
+
+/* ─── Admin sidebar ─── */
+/* Orders to pack: the sticker stays solid and readable while an amber halo pulses around it. */
+@keyframes badge-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--warning) 70%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--warning) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--warning) 0%, transparent);
+  }
+}
+.badge-flash {
+  animation: badge-flash 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sheet-in {
+  animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet-fade {
+  animation: sheet-fade 220ms ease-out;
+}
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+.palette[open] {
+  animation: palette-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes item-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.item-sheet[open] {
+  animation: item-sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-flash {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--warning) 45%, transparent);
+  }
+  .sheet-in,
+  .sheet-fade,
+  .palette[open],
+  .item-sheet[open] {
+    animation: none;
+  }
+}
+
+/* ─── Pick list ─── */
+/* The tick draws itself in; the item is scratched off with a pen stroke. */
+.tick-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 220ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.tick-on {
+  stroke-dashoffset: 0;
+}
+.scratch {
+  position: absolute;
+  left: -2px;
+  right: -4px;
+  top: 52%;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--pink);
+  transform: rotate(-1.2deg) scaleX(0);
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.5, 0, 0.2, 1);
+}
+.scratch-on {
+  transform: rotate(-1.2deg) scaleX(1);
+}
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.15) rotate(-2deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.98) rotate(0.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.stamp-in {
+  animation: stamp-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick-draw,
+  .scratch {
+    transition: none;
+  }
+  .stamp-in {
+    animation: none;
+  }
+}
+
+/* A tick that draws itself in when it appears (a saved store). */
+.tick-in {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: tick-in 260ms cubic-bezier(0.3, 0.7, 0.3, 1) 60ms forwards;
+}
+@keyframes tick-in {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick-in {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

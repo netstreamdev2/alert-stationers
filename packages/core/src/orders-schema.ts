@@ -21,7 +21,10 @@ export const addressSchema = z.object({
   suburb: z.string().trim().min(2, "Enter a suburb").max(60),
   city: z.string().trim().min(2, "Enter a city or town").max(60),
   province: z.enum(SA_PROVINCES, "Choose a province"),
-  postalCode: z.string().trim().regex(/^\d{4}$/, "Postal codes have 4 digits"),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Postal codes have 4 digits"),
 });
 
 export const checkoutSchema = z
@@ -31,8 +34,18 @@ export const checkoutSchema = z
     payment: z.enum(["card", "eft", "payfast"]),
     contact: contactSchema,
     address: addressSchema.optional(),
+    /** Put the wallet towards this order. The server decides how much, from the balance it reads. */
+    useWallet: z.boolean().optional(),
+    /** The store a collection order is collected from. The server checks it offers collection. */
+    storeId: z.string().uuid().optional(),
   })
   .refine((v) => v.method === "collect" || v.address, { message: "Enter a delivery address", path: ["address"] });
+
+/** The real checkout (web and app): a collection names its store. The demo prototype has no stores. */
+export const orderDetailsSchema = checkoutSchema.refine((v) => v.method === "courier" || v.storeId, {
+  message: "Choose a store to collect from",
+  path: ["storeId"],
+});
 
 export const appCheckoutSchema = z.object({
   details: checkoutSchema,

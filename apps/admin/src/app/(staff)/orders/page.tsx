@@ -23,7 +23,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const db = await staffDb();
   let query = db
     .from("orders")
-    .select("id, number, status, fulfilment, channel, contact, total_cents, created_at, order_lines(qty)")
+    .select("id, number, status, fulfilment, channel, contact, total_cents, created_at, order_lines(qty), order_claims(staff(display_name))")
+    .is("order_claims.released_at", null)
     .order("created_at", { ascending: false })
     .limit(200);
   const statuses = FILTERS[filter].statuses as readonly DbOrderStatus[];
@@ -107,6 +108,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             const contact = (order.contact ?? {}) as { name?: string; email?: string };
             const status = STAFF_STATUS[order.status];
             const items = order.order_lines.reduce((n, l) => n + l.qty, 0);
+            const picker = order.order_claims[0]?.staff?.display_name;
             return (
               <li key={order.id}>
                 <Link
@@ -126,9 +128,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <span className="block">{order.fulfilment === "collect" ? "Collect" : "Courier"} · {order.channel === "app" ? "App" : "Web"}</span>
                   </span>
                   <span className="font-semibold tabular-nums sm:text-right">{formatRand(order.total_cents)}</span>
-                  <span className={cn("eyebrow flex items-center gap-2 sm:justify-end", toneClass[status.tone])}>
-                    <span aria-hidden="true" className="h-px w-4 bg-current" />
-                    {status.label}
+                  <span className="min-w-0 sm:text-right">
+                    <span className={cn("eyebrow flex items-center gap-2 sm:justify-end", toneClass[status.tone])}>
+                      <span aria-hidden="true" className="h-px w-4 bg-current" />
+                      {status.label}
+                    </span>
+                    {picker ? <span className="mt-1 block truncate text-[13px] font-semibold text-pink">{picker} is picking</span> : null}
                   </span>
                 </Link>
               </li>

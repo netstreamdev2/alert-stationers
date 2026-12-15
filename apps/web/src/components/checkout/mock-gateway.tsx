@@ -4,6 +4,8 @@ import { PAYMENT_OPTIONS, type PaymentMethod } from "@alert/core/orders";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { payWithTestGateway } from "@/app/actions/checkout";
+import { appOrderLink } from "@/lib/app-links";
+import { BackToApp } from "./back-to-app";
 import { PayAlert, PaySummary } from "./pay-summary";
 
 /**
@@ -12,13 +14,16 @@ import { PayAlert, PaySummary } from "./pay-summary";
  */
 export function MockGateway({
   id,
-  totalCents,
+  dueCents,
+  walletCents,
   payment,
   declined: initiallyDeclined,
   link,
 }: {
   id: string;
-  totalCents: number;
+  /** Left to pay after the wallet. */
+  dueCents: number;
+  walletCents?: number | undefined;
   payment: PaymentMethod;
   declined: boolean;
   /** Set when opened from the app with a signed payment link. */
@@ -44,15 +49,20 @@ export function MockGateway({
 
   return (
     <div className="mx-auto max-w-lg">
-      <PaySummary orderId={id} totalCents={totalCents} test orderLink={!link} />
+      <PaySummary orderId={id} dueCents={dueCents} walletCents={walletCents} test orderLink={!link} />
 
       <div className="mt-8 space-y-5 border-t border-ink/10 pt-8">
         {paidInApp ? (
-          <p role="status" className="border-l-[3px] border-success pl-4 text-[15px] font-semibold text-ink">
-            Paid. Close this page to go back to the app: your order is there.
-          </p>
+          <>
+            <p role="status" className="border-l-[3px] border-success pl-4 text-[15px] font-semibold text-ink">
+              Paid. Your order is in the app.
+            </p>
+            <BackToApp href={appOrderLink(id, { done: true })} auto />
+          </>
         ) : null}
-        {declined && !pending && !paidInApp ? <PayAlert>The test payment was declined. Nothing was charged. You can try again.</PayAlert> : null}
+        {declined && !pending && !paidInApp ? (
+          <PayAlert>The test payment was declined. Nothing was charged. You can try again.</PayAlert>
+        ) : null}
 
         <div className="grid gap-3">
           <button

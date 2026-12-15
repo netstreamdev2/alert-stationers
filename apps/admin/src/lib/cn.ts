@@ -11,7 +11,7 @@ const twMerge = extendTailwindMerge({
         "paper", "surface", "ink", "ink-soft", "muted", "line", "line-strong",
         "pink", "pink-press", "pink-tint", "pink-bright", "brand", "on-brand", "magenta", "orchid",
         "contrast", "on-contrast", "contrast-muted",
-        "tint-blush", "tint-sand", "tint-sage", "tint-sky", "tint-lilac", "tint-butter",
+        "tint-blush", "tint-sand", "tint-sage", "tint-sky", "tint-lilac", "tint-butter", "navy",
         "success", "warning", "error", "device", "sheet", "on-sheet", "sheet-rule", "chart",
       ],
       radius: ["tile", "card"],

@@ -12,8 +12,10 @@
     "./pricing": "./src/catalogue/pricing.ts",
     "./public": "./src/catalogue/public-schema.ts",
     "./orders": "./src/orders.ts",
+    "./stores": "./src/stores.ts",
     "./policies": "./src/policies.ts",
-    "./catalogue": "./src/catalogue/catalogue.ts"
+    "./catalogue": "./src/catalogue/catalogue.ts",
+    "./qr": "./src/qr.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",
@@ -21,10 +23,12 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@types/qrcode": "^1.5.6",
     "typescript": "^5",
     "vitest": "^5.1.0"
   },
   "dependencies": {
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   }
 }

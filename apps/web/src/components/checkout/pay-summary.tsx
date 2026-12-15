@@ -4,8 +4,23 @@ import type { ReactNode } from "react";
 import { ShieldCheckIcon } from "@/components/icons";
 import { Tag } from "@/components/ui";
 
-/** The top of the payment page, flat on the paper: what's being paid, to whom, for which order. */
-export function PaySummary({ orderId, totalCents, test, orderLink = true }: { orderId: string; totalCents: number; test: boolean; orderLink?: boolean }) {
+/**
+ * The top of the payment page, flat on the paper: what's being paid, to whom, for which order.
+ * dueCents is what's left to pay: the total, less what the wallet paid at checkout.
+ */
+export function PaySummary({
+  orderId,
+  dueCents,
+  walletCents = 0,
+  test,
+  orderLink = true,
+}: {
+  orderId: string;
+  dueCents: number;
+  walletCents?: number | undefined;
+  test: boolean;
+  orderLink?: boolean;
+}) {
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
@@ -17,7 +32,7 @@ export function PaySummary({ orderId, totalCents, test, orderLink = true }: { or
       </div>
       <h1 className="type-display mt-5 text-[3.25rem] font-extrabold leading-none tabular-nums sm:text-[4.5rem]">
         <span className="sr-only">Pay </span>
-        {formatRand(totalCents)}
+        {formatRand(dueCents)}
       </h1>
       <p className="mt-3 text-[15px] text-ink-soft">
         To Alert Stationers, for order{" "}
@@ -28,7 +43,7 @@ export function PaySummary({ orderId, totalCents, test, orderLink = true }: { or
         ) : (
           <span className="font-semibold text-ink">{orderId}</span>
         )}
-        . Prices include VAT.
+        .{walletCents > 0 ? ` ${formatRand(walletCents)} of it came from your wallet.` : ""} Prices include VAT.
       </p>
     </div>
   );

@@ -9,10 +9,11 @@ export const ACCOUNT_GROUPS: readonly { title: string; links: readonly AccountSe
   {
     title: "Shopping",
     links: [
+      { href: "/account/alerts", label: "Alerts", detail: "Order updates, and anything that needs you" },
       { href: "/account/orders", label: "Orders", detail: "Track every order" },
       { href: "/account/returns", label: "Returns", detail: "Send something back" },
       { href: "/account/invoices", label: "Invoices", detail: "Proof of purchase for every order" },
-      { href: "/account/credits", label: "Refunds & credits", detail: "Refunds and store credit" },
+      { href: "/account/credits", label: "Wallet", detail: "Money from swapped items, and taking it out" },
     ],
   },
   {

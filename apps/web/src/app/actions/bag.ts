@@ -21,7 +21,10 @@ async function call(run: (db: ShopperDb) => PromiseLike<{ data: unknown; error: 
     throw error;
   }
   const { data, error } = await run(db);
-  if (error) return error.code === "PT429" ? "You're going a little fast. Wait a moment, then try again." : TRY_AGAIN;
+  if (error) {
+    if (error.code === "PT403") return "This account can’t shop here. If you think this is a mistake, contact the store.";
+    return error.code === "PT429" ? "You're going a little fast. Wait a moment, then try again." : TRY_AGAIN;
+  }
   const parsed = bagSnapshotSchema.safeParse(data);
   return parsed.success ? parsed.data : TRY_AGAIN;
 }

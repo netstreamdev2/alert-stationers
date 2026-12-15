@@ -51,7 +51,8 @@ export function payfastConfig(): PayfastConfig {
  * Where PayFast posts its notifications: an absolute URL that reaches this server from the
  * internet. On Vercel it's this deployment; on a dev machine, the tunnel (see scripts/payfast-tunnel.mjs).
  */
-export function payfastNotifyUrl(): string {
+export async function payfastNotifyUrl(): Promise<string | null> {
+  if (process.env.NODE_ENV === "development") return tunnelNotifyUrl();
   const configured = process.env.PAYFAST_NOTIFY_URL;
   if (configured) {
     const url = new URL(configured);
@@ -65,6 +66,21 @@ export function payfastNotifyUrl(): string {
     : process.env.VERCEL_URL;
   if (!host) throw new Error("PAYFAST_NOTIFY_URL is not set");
   return `https://${host}/api/v1/payments/payfast/notify`;
+}
+
+/**
+ * On a dev machine PayFast can only reach us through `pnpm payfast:tunnel`, whose address changes
+ * and can die. A payment made with a dead address is never confirmed, so the tunnel is asked for its
+ * live one each time, and null means don't send anyone to pay. Compiled out of production builds.
+ */
+async function tunnelNotifyUrl(): Promise<string | null> {
+  try {
+    const answer = await fetch("http://127.0.0.1:3100/address", { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+    const address = answer.ok ? (await answer.text()).trim() : "";
+    return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/api\/v1\/payments\/payfast\/notify$/.test(address) ? address : null;
+  } catch {
+    return null;
+  }
 }
 
 export type PaymentRecord =

@@ -1,7 +1,7 @@
 import { formatRand } from "@alert/core/money";
 import { vatIncludedCents } from "@alert/core/orders";
 import { formatShortDateSA } from "@alert/core/time";
-import { router } from "expo-router";
+import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassCard } from "@/components/account-ui";
@@ -10,18 +10,35 @@ import { InvoiceIcon } from "@/components/icons";
 import { Press } from "@/components/press";
 import { Text } from "@/components/text";
 import { useAccount } from "@/lib/account";
+import { shareOrderPdf } from "@/lib/collect-pass";
 import { useMyOrders } from "@/lib/orders";
 import { alpha, icon, space, useColors } from "@/theme";
 
 /**
- * Proof of purchase for every paid order. Downloadable tax invoices need the store's registered
- * name and VAT number, which come from Alert Stationers; until then each row shows what it covers.
+ * A PDF for every paid order, opened in the share sheet. It's titled "Proof of purchase" until the
+ * store's registered name and VAT number are set (they come from Alert Stationers).
  */
 export default function Invoices() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { account } = useAccount();
   const orders = useMyOrders(Boolean(account));
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function open(number: string) {
+    if (busy) return;
+    setBusy(number);
+    setError(null);
+    try {
+      await shareOrderPdf(number, "invoice");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   if (orders.isPending) return <LoadingState label="Loading your invoices" />;
   const paid = (orders.data ?? []).filter((o) => o.paidAt);
 
@@ -32,9 +49,14 @@ export default function Invoices() {
         <GlassCard tone="butter">
           <Label>Proof of purchase</Label>
           <Text size="bodyLg" color="inkSoft">
-            Every paid order gets a tax invoice. Downloadable PDFs arrive once the store&rsquo;s registered details are set up.
+            Tap an order for its PDF, to save, print or send.
           </Text>
         </GlassCard>
+        {error ? (
+          <Text size="body" weight="semibold" color="error" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
 
         {paid.length === 0 ? (
           <GlassCard>
@@ -51,7 +73,7 @@ export default function Invoices() {
               <Press
                 key={order.id}
                 accessibilityLabel={`Invoice for order ${order.id}, ${formatRand(order.totalCents)}`}
-                onPress={() => router.push({ pathname: "/orders/[number]", params: { number: order.id } })}
+                onPress={() => void open(order.id)}
                 style={[styles.row, i < paid.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: alpha(c.ink, 0.1) }]}
               >
                 <InvoiceIcon color={c.ink} size={icon.md} />
@@ -64,7 +86,7 @@ export default function Invoices() {
                     {formatRand(order.totalCents)}
                   </Text>
                   <Text size="caption" weight="semibold" color="muted" uppercase trackingEm={0.1}>
-                    PDF soon
+                    {busy === order.id ? "Opening…" : "PDF"}
                   </Text>
                 </View>
               </Press>

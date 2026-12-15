@@ -243,9 +243,10 @@ We'll match the final list to the client's real catalogue. Only produce this bat
 - **Orders and fulfilment:** `picking-list` · `packing-slip` · `print` · `label-print` · `credit-note`
 - **Customers:** `customers` · `customer-groups` · `business-accounts`
 - **Content and marketing:** `promotions` · `campaign` — megaphone · `banners` · `content-blocks` · `page-layout` · `media-library` · `image-crop` · `schedule` · `publish` · `unpublish` · `draft` · `preview-devices` — phone and desktop · `email-template` · `push-composer` — phone with a bell
+- **Admin sidebar (added 2026-12-14):** `school-lists` — a checklist on a clipboard · `aisles` — shop floor plan · `favourite` — star, outline and filled (pin to the top of the sidebar) · `command-search` — magnifier with a small key cap
 - **System:** `sync` — two-way arrows in a circle (Sage sync) · `import` · `export` · `integration` — plug · `webhook` · `api-key` · `staff` · `roles-permissions` · `tax` · `shipping-zones` · `payment-providers` · `audit-log` · `duplicate` · `archive` · `columns` · `bulk-edit` · `keyboard` · `device-mobile` · `device-tablet` · `device-desktop`
 
-**Totals:** 151 UI icons (+16 filled variants), 55 category icons, 15 feature icons, 68 admin icons. About 305 in all.
+**Totals:** 151 UI icons (+16 filled variants), 55 category icons, 15 feature icons, 72 admin icons. About 309 in all.
 
 ---
 
@@ -308,6 +309,18 @@ The store needs a character with some fun in it: the footer, empty states and th
   | `mascot-cheer` | Both arms up | Order placed |
 - **Must read at 64px** (the footer on phones) and look good at 240px.
 - **Never** put text in the artwork, and never combine the mascot with the logo badge into one image: they stand side by side.
+
+---
+
+### 7.4 Staff characters (new, 2026-12-15)
+Store staff share a handheld scanner to pick orders. Each person chooses a character, and it sits next to their name on the "Who's picking?" list and greets them after their PIN ("Hello Joseph"). Simple stand-ins are in the app now; yours replace them by name.
+
+- **Six pieces of stationery with a face:** `staff-pencil`, `staff-paper`, `staff-pin` (a push pin), `staff-eraser`, `staff-notebook`, `staff-tape` (a tape dispenser).
+- **64×64 SVG, transparent background, no circle or tile behind them.** The character stands on the page by itself.
+- **They have to work at 44px** on a small 720×1440 screen: bold silhouette, two dot eyes, one simple mouth, at most four colours from §2.3.
+- Friendly and a bit cheeky, never babyish. Adults use this at work all day.
+- The six must be easy to tell apart by outline alone, not only by colour.
+- Same family as the mascot in §7.3. Supply a `-dark` version where an outline would disappear on a dark background.
 
 ---
 

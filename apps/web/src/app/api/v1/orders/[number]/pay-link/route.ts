@@ -22,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ num
   } = await db.auth.getUser(token);
   if (!user || user.is_anonymous) return Response.json({ error: "Sign in first." }, { status: 401 });
 
-  const order = await readOrder(number, db);
+  const order = await readOrder(number, { db, userId: user.id });
   if (!order) return Response.json({ error: "We couldn't find that order." }, { status: 404 });
   if (order.paidAt) return Response.json({ error: "This order is already paid." }, { status: 409 });
   if (order.cancelledAt) return Response.json({ error: "This order's payment window has closed." }, { status: 409 });

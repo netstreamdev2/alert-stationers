@@ -1,7 +1,6 @@
 import { formatRand } from "@alert/core/money";
 import { vatIncludedCents } from "@alert/core/orders";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountHeader, AccountLoading } from "@/components/account/account-page";
@@ -13,15 +12,15 @@ import { readOrders } from "@/lib/orders";
 export const metadata: Metadata = { title: "Invoices", robots: { index: false, follow: false } };
 
 /**
- * Proof of purchase for every paid order. Downloadable tax invoices need the store's registered
- * name and VAT number, which come from Alert Stationers; until then each row shows what it covers.
+ * A PDF for every paid order. It's titled "Proof of purchase" until the store's registered name
+ * and VAT number are set (they come from Alert Stationers), then "Tax invoice".
  */
 export default function InvoicesPage() {
   return (
     <div>
       <AccountHeader
         title="Invoices"
-        lead="Every paid order gets a tax invoice. Downloadable PDFs arrive once the store's registered details are set up; until then, each order is your proof of purchase."
+        lead="A PDF for every paid order, to save, print or send."
       />
       <Suspense fallback={<AccountLoading />}>
         <Invoices />
@@ -45,7 +44,7 @@ async function Invoices() {
     <ul className="mt-8 divide-y divide-ink/10 border-y border-ink/10">
       {paid.map((order) => (
         <li key={order.id}>
-          <Link href={`/orders/${order.id}`} className="group flex items-center gap-4 py-5 hover:text-pink">
+          <a href={`/api/v1/orders/${order.id}/invoice`} target="_blank" rel="noopener" className="group flex items-center gap-4 py-5 hover:text-pink">
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-semibold">Invoice · {order.id}</p>
               <p className="text-[13px] text-muted">
@@ -54,10 +53,10 @@ async function Invoices() {
             </div>
             <div className="text-right">
               <p className="text-[16px] font-bold tabular-nums">{formatRand(order.totalCents)}</p>
-              <p className="eyebrow text-muted">PDF soon</p>
+              <p className="eyebrow text-muted">Open PDF</p>
             </div>
             <ChevronRightIcon className="size-5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
-          </Link>
+          </a>
         </li>
       ))}
     </ul>
