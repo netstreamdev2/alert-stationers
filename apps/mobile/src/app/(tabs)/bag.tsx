@@ -1,9 +1,11 @@
+import { remoteNoteText } from "@alert/core/delivery";
 import { formatRand } from "@alert/core/money";
 import { formatTimeSA } from "@alert/core/time";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, ErrorState, Label, LoadingState, ScreenHeader } from "@/components/chrome";
+import { DeliveryRows, FreeDeliveryNote } from "@/components/delivery-rows";
 import { MinusIcon, PlusIcon } from "@/components/icons";
 import { OrderMinimumNote } from "@/components/order-minimum";
 import { Press } from "@/components/press";
@@ -13,6 +15,7 @@ import { Text } from "@/components/text";
 import { useAccount } from "@/lib/account";
 import { skuNames, useBag, useBagActions, usePricedBag } from "@/lib/bag";
 import { useCatalogue } from "@/lib/catalogue";
+import { bagKey, useDeliveryEstimate } from "@/lib/delivery";
 import { useOrderMinimum } from "@/lib/min-order";
 import { control, icon, radius, space, useColors } from "@/theme";
 
@@ -43,6 +46,8 @@ export default function Bag() {
   // Under the minimum order, checkout gives way to "keep shopping" (the server refuses it anyway).
   const minimum = useOrderMinimum(priced?.subtotalCents);
   const under = minimum !== undefined && !minimum.met;
+  // Courier delivery as checkout will charge it, before the address is known (the server's answer).
+  const estimate = useDeliveryEstimate(bagKey(bag.data?.lines));
   const { setQty, recheck, pending } = useBagActions();
   const [updates, setUpdates] = useState<string[]>([]);
   const [lineNotes, setLineNotes] = useState<Record<string, string>>({});
@@ -190,25 +195,41 @@ export default function Bag() {
               {formatRand(priced?.subtotalCents ?? 0)}
             </Text>
           </View>
-          <View style={styles.row}>
-            <Text size="body" color="inkSoft">
-              Delivery
-            </Text>
-            <Text size="body" color="muted">
-              At checkout
-            </Text>
-          </View>
+          {estimate.data ? (
+            <DeliveryRows charge={estimate.data.charge} />
+          ) : (
+            <View style={styles.row}>
+              <Text size="body" color="inkSoft">
+                Delivery
+              </Text>
+              <Text size="body" color="muted">
+                {estimate.isError ? "At checkout" : "…"}
+              </Text>
+            </View>
+          )}
+          <Text size="caption" color="muted">
+            {`Or collect in store for free.${estimate.data && remoteNoteText(estimate.data.remoteCents) ? ` ${remoteNoteText(estimate.data.remoteCents)}` : ""}`}
+          </Text>
           <View style={[styles.row, styles.total, { borderTopColor: c.line }]}>
             <Text size="label" weight="bold">
-              Total
+              {estimate.data ? "Total" : "Total before delivery"}
             </Text>
             <Text size="heading" weight="bold" numeric>
-              {formatRand(priced?.subtotalCents ?? 0)}
+              {formatRand((priced?.subtotalCents ?? 0) + (estimate.data?.charge.totalCents ?? 0))}
             </Text>
           </View>
           <Text size="caption" color="muted" align="right">
             Includes VAT
           </Text>
+          {!under && estimate.data?.freeShortCents ? (
+            <View style={[styles.minimum, { borderTopColor: c.line }]}>
+              <FreeDeliveryNote
+                shortCents={estimate.data.freeShortCents}
+                freeFromCents={estimate.data.freeFromCents}
+                charge={estimate.data.charge}
+              />
+            </View>
+          ) : null}
           {under ? (
             <View style={[styles.minimum, { borderTopColor: c.line }]}>
               <OrderMinimumNote minimum={minimum} />

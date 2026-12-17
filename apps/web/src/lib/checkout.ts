@@ -1,15 +1,18 @@
 /**
  * Placing an order: one implementation for the website (cookie session) and the app (bearer
- * token). Re-confirms every hold, prices the bag from the database catalogue, and creates the order
- * through the server-only order_create, which refuses unless every line is still held for this
- * shopper. The client only ever says how and where to deliver. The email always comes from the
- * signed-in account, never from the form.
+ * token). Re-confirms every hold, prices the bag and its delivery on the server, and creates the
+ * order through the server-only order_create, which refuses unless every line is still held for
+ * this shopper. The client only ever says how and where to deliver, and what delivery it was shown.
+ * The email always comes from the signed-in account, never from the form.
  */
-import { CHECKOUT_PAYMENT_METHODS, orderDetailsSchema, deliveryFeeCents, fieldErrors, lineKey, toE164Phone } from "@alert/core";
+import { CHECKOUT_PAYMENT_METHODS, orderDetailsSchema, fieldErrors, formatRand, lineKey, toE164Phone } from "@alert/core";
+import type { DeliveryCharge } from "@alert/core/delivery";
 import { orderMinimum, orderMinimumText } from "@alert/core/pricing";
 import { bagSnapshotSchema, describeRefreshNotice } from "@alert/db/bag";
 import type { Account } from "./account";
 import { getCatalogue } from "./catalogue";
+import { parcelsFor, priceDelivery, readDeliveryPricing } from "./delivery";
+import { checkAddress, openCheck } from "./delivery-check";
 import { readMinOrderCents } from "./min-order";
 import type { ShopperDb } from "./shopper";
 import { serviceDb } from "./supabase-service";
@@ -20,8 +23,13 @@ export const BLOCKED = "This account can\u2019t place orders here. If you think 
 /** order_create’s answer when the store is missing, closed for collection or switched off. */
 const STORE_UNAVAILABLE = "Choose a store to collect from";
 
-/** paid: the wallet covered the whole order, so there is nothing left to pay. */
-export type PlaceOrderResult = { ok: true; number: string; paid: boolean } | { ok: false; error: string; fields?: Record<string, string> };
+/**
+ * paid: the wallet covered the whole order, so there is nothing left to pay. delivery: the charge as
+ * it is now, when it differs from the one the shopper was shown.
+ */
+export type PlaceOrderResult =
+  | { ok: true; number: string; paid: boolean }
+  | { ok: false; error: string; fields?: Record<string, string>; delivery?: DeliveryCharge };
 
 export async function placeOrder(db: ShopperDb, account: Account, details: unknown, channel: "web" | "app"): Promise<PlaceOrderResult> {
   const parsed = orderDetailsSchema.safeParse(details);
@@ -74,7 +82,44 @@ export async function placeOrder(db: ShopperDb, account: Account, details: unkno
     return { ok: false, error: `${text.title}. ${text.detail}` };
   }
 
-  const { method, payment, contact, address, useWallet, storeId } = parsed.data;
+  const { method, payment, contact, address, useWallet, storeId, deliveryCheck, expectedDeliveryCents } = parsed.data;
+
+  // Courier delivery, worked out again here: today's prices, the bag as held, and the courier's
+  // answer about the address (sealed by the delivery check, or asked now). If it isn't what the
+  // shopper was shown, they see the new figure before anything is created.
+  let deliveryCents = 0;
+  let delivery: Record<string, number | string | boolean> | null = null;
+  if (method === "courier" && address) {
+    const [pricing, parcels] = await Promise.all([readDeliveryPricing(db), parcelsFor(bag.lines.map((l) => ({ slug: l.productSlug, qty: l.qty })))]);
+    let check = deliveryCheck ? openCheck(deliveryCheck, account.id, address, parcels) : null;
+    if (!check) {
+      const asked = await checkAddress(db, address, parcels);
+      if (!asked.ok) return { ok: false, error: asked.error };
+      check = { ...asked.check, sameBoxes: true };
+    }
+    const estimate = priceDelivery(pricing, priced.subtotalCents, parcels, check.reach);
+    if (expectedDeliveryCents !== estimate.charge.totalCents) {
+      return {
+        ok: false,
+        error:
+          expectedDeliveryCents === undefined
+            ? "Please check the delivery charge, then place your order."
+            : `Delivery is now ${formatRand(estimate.charge.totalCents)}, not ${formatRand(expectedDeliveryCents)}. Please check your total, then place your order again.`,
+        delivery: estimate.charge,
+      };
+    }
+    deliveryCents = estimate.charge.totalCents;
+    delivery = {
+      heavyCents: estimate.charge.heavyCents,
+      remoteCents: estimate.charge.remoteCents,
+      shippingKg: estimate.shippingKg,
+      ...(check.reach === "regional" || check.reach === "standard" ? { regional: check.reach === "regional" } : {}),
+      // The courier's price, for staff, only if it was for these same boxes.
+      ...(check.sameBoxes && check.quoteCents !== null ? { quoteCents: check.quoteCents } : {}),
+      ...(check.sameBoxes && check.service ? { quoteService: check.service } : {}),
+    };
+  }
+
   const { data, error } = await serviceDb().rpc("order_create", {
     p_user: account.id,
     p_channel: channel,
@@ -83,7 +128,8 @@ export async function placeOrder(db: ShopperDb, account: Account, details: unkno
     p_contact: { name: contact.name, phone: contact.phone, email: account.email },
     p_address: method === "courier" && address ? address : null,
     p_lines: lines,
-    p_delivery_cents: deliveryFeeCents(method, priced.subtotalCents),
+    p_delivery_cents: deliveryCents,
+    ...(delivery ? { p_delivery: delivery } : {}),
     // Only whether to use it: the database reads the balance and decides how much.
     p_use_wallet: useWallet === true,
     // The database checks the store is open for collection; a delivery names none.

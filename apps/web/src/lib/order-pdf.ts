@@ -5,6 +5,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { deliveryAmountText, deliveryLines, orderDeliveryParts } from "@alert/core/delivery";
 import { formatRand } from "@alert/core/money";
 import { PAYMENT_OPTIONS, vatIncludedCents } from "@alert/core/orders";
 import { qrPath } from "@alert/core/qr";
@@ -288,7 +289,15 @@ export async function invoicePdf(order: ShopperOrder, pass: CollectPassData | nu
     top += size * 1.7;
   };
   row("Subtotal", formatRand(order.subtotalCents));
-  row(order.method === "collect" ? "Collection" : "Delivery", order.deliveryCents === 0 ? "Free" : formatRand(order.deliveryCents));
+  if (order.method === "collect") row("Collection", "Free");
+  else {
+    const parts = orderDeliveryParts({
+      deliveryCents: order.deliveryCents,
+      heavyCents: order.deliveryHeavyCents ?? 0,
+      remoteCents: order.deliveryRemoteCents ?? 0,
+    });
+    for (const line of deliveryLines(parts)) row(line.label, deliveryAmountText(line.cents));
+  }
   const wallet = order.walletCents ?? 0;
   rule(page, top - 2, labelX, totalX - labelX, INK);
   top += 6;
@@ -387,5 +396,61 @@ export async function collectPassPdf(order: ShopperOrder, pass: CollectPassData)
   }
 
   footer(page, kit, `Alert Stationers · Collection pass ${order.id}`, 1, 1);
+  return kit.pdf.save();
+}
+
+/** An address block for the waybill. */
+export interface WaybillAddress {
+  name: string;
+  phone: string | null;
+  street: string;
+  suburb: string;
+  city: string;
+  province: string;
+  postalCode: string;
+}
+
+/**
+ * The pretend courier's waybill: one page per parcel, marked TEST in large type so it can never be
+ * mistaken for a real booking. A real courier supplies its own.
+ */
+export async function testWaybillPdf(w: {
+  reference: string;
+  trackingRef: string;
+  from: WaybillAddress;
+  to: WaybillAddress;
+  parcels: { lengthCm: number; widthCm: number; heightCm: number; weightKg: number; description: string; itemCount: number }[];
+}): Promise<Uint8Array> {
+  const kit = await start(`Test waybill ${w.trackingRef}`);
+  const half = (WIDTH - 24) / 2;
+  const address = (page: PDFPage, label: string, a: WaybillAddress, x: number, top: number) => {
+    eyebrow(page, kit, label, x, top);
+    text(page, a.name, x, top + 16, kit.semibold, 13);
+    let y = top + 36;
+    for (const line of [a.street, a.suburb, `${a.city} ${a.postalCode}`, a.province, a.phone ? localPhone(a.phone) : ""]) {
+      if (!line.trim()) continue;
+      text(page, line, x, y, kit.regular, 10.5, SOFT);
+      y += 15;
+    }
+  };
+  w.parcels.forEach((parcel, i) => {
+    const page = newPage(kit);
+    text(page, "TEST WAYBILL", MARGIN, MARGIN, kit.bold, 34, PINK);
+    paragraph(page, "Made by the store's pretend courier for testing. Not a courier booking: nobody will collect this parcel.", MARGIN, MARGIN + 44, WIDTH, kit.regular, 10, SOFT);
+    rule(page, MARGIN + 80);
+    eyebrow(page, kit, "Tracking number", MARGIN, MARGIN + 100);
+    text(page, w.trackingRef, MARGIN, MARGIN + 116, kit.bold, 26);
+    eyebrow(page, kit, "Order", MARGIN, MARGIN + 160);
+    text(page, w.reference, MARGIN, MARGIN + 176, kit.semibold, 14);
+    qr(page, w.trackingRef, MARGIN + WIDTH - 120, MARGIN + 96, 120);
+    rule(page, MARGIN + 230);
+    address(page, "From", w.from, MARGIN, MARGIN + 250);
+    address(page, "To", w.to, MARGIN + half + 24, MARGIN + 250);
+    rule(page, MARGIN + 380);
+    eyebrow(page, kit, `Parcel ${i + 1} of ${w.parcels.length}`, MARGIN, MARGIN + 400);
+    text(page, parcel.description, MARGIN, MARGIN + 416, kit.semibold, 13);
+    text(page, `${parcel.lengthCm} × ${parcel.widthCm} × ${parcel.heightCm} cm · ${parcel.weightKg} kg · ${parcel.itemCount} ${parcel.itemCount === 1 ? "item" : "items"}`, MARGIN, MARGIN + 436, kit.regular, 10.5, SOFT);
+    footer(page, kit, `Test waybill ${w.trackingRef}`, i + 1, w.parcels.length);
+  });
   return kit.pdf.save();
 }

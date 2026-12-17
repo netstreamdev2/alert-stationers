@@ -2,6 +2,7 @@
  * The signed-in shopper's orders, read straight from the database as them: Row Level Security only
  * ever returns their own. Order pages update live when a payment lands or staff move an order on.
  */
+import { currentShipment, SHIPMENT_SELECT } from "@alert/db/shipment";
 import {
   readShortfalls,
   SHORTFALL_EMBED,
@@ -19,7 +20,7 @@ import { db, liveChannel } from "./supabase";
 
 const LINES = "position, product_slug, option_key, option_label, name, qty, unit_price_cents";
 const BASE =
-  "id, number, status, fulfilment, payment_method, contact, address, subtotal_cents, delivery_cents, total_cents, wallet_cents, paid_at, created_at";
+  "id, number, status, fulfilment, payment_method, contact, address, subtotal_cents, delivery_cents, delivery_heavy_cents, delivery_remote_cents, total_cents, wallet_cents, paid_at, created_at";
 // One order also brings its missing items; the list doesn't need them.
 // A collection order also brings its store (address, hours, phone) for the collection pass.
 const SELECT_ONE = `${BASE}, order_lines(${LINES}, ${SHORTFALL_EMBED}), order_events(kind, at, status), collect_store:locations!orders_collect_location_id_fkey(${STORE_SELECT})`;
@@ -35,6 +36,8 @@ type Row = {
   address: unknown;
   subtotal_cents: number;
   delivery_cents: number;
+  delivery_heavy_cents: number;
+  delivery_remote_cents: number;
   total_cents: number;
   wallet_cents: number;
   paid_at: string | null;
@@ -89,6 +92,8 @@ function toOrder(row: Row): AppOrder {
       })),
     subtotalCents: row.subtotal_cents,
     deliveryCents: row.delivery_cents,
+    deliveryHeavyCents: row.delivery_heavy_cents,
+    deliveryRemoteCents: row.delivery_remote_cents,
     totalCents: row.total_cents,
     walletCents: row.wallet_cents,
     ...(row.paid_at ? { paidAt: new Date(row.paid_at).toISOString() } : {}),
@@ -155,6 +160,11 @@ export function useOrder(number: string, { confirming = false }: { confirming?: 
         void client.invalidateQueries({ queryKey: ["orders"] });
         // A swap that costs less puts money in the wallet in the same change.
         void client.invalidateQueries({ queryKey: ["wallet"] });
+        void client.invalidateQueries({ queryKey: ["shipment", dbId] });
+      })
+      // The courier's updates (on its way, at the hub) don't always change the order itself.
+      .on("postgres_changes", { event: "*", schema: "public", table: "shipments", filter: `order_id=eq.${dbId}` }, () => {
+        void client.invalidateQueries({ queryKey: ["shipment", dbId] });
       })
       .subscribe();
     return () => {
@@ -162,6 +172,23 @@ export function useOrder(number: string, { confirming = false }: { confirming?: 
     };
   }, [dbId, number, client]);
   return query;
+}
+
+/**
+ * The courier parcel for one of the shopper's own orders (`dbId` from useOrder, which already
+ * filtered to theirs): the live shipment only, never a failed booking's staff notes.
+ */
+export function useShipment(dbId: string | undefined) {
+  return useQuery({
+    queryKey: ["shipment", dbId],
+    enabled: Boolean(dbId),
+    queryFn: async () => {
+      const { data, error } = await db.from("shipments").select(SHIPMENT_SELECT).eq("order_id", dbId!);
+      if (error) throw new Error("We couldn't load the tracking.");
+      const s = currentShipment(data ?? []);
+      return s && s.tracking_ref && s.status !== "failed" && s.status !== "cancelled" ? s : null;
+    },
+  });
 }
 
 /** The database's own words for a refused choice are written for shoppers; anything else stays generic. */

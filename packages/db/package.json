@@ -8,7 +8,8 @@
     "./types": "./src/database.types.ts",
     "./bag": "./src/bag.ts",
     "./handheld": "./src/handheld.ts",
-    "./collect": "./src/collect.ts"
+    "./collect": "./src/collect.ts",
+    "./shipment": "./src/shipment.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

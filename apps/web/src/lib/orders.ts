@@ -2,6 +2,7 @@
  * The signed-in shopper's orders, from the database. Read as the shopper, so Row Level Security
  * only ever returns their own. Mapped to the shared Order shape the order pages already use.
  */
+import { currentShipment, SHIPMENT_SELECT, type Shipment } from "@alert/db/shipment";
 import { addressSchema, type Order } from "@alert/core";
 import { readShortfalls, SHORTFALL_EMBED, shortfallsDue, type Shortfall, type ShortfallRow } from "@alert/core/orders";
 import { readStore, STORE_SELECT, type Store, type StoreRow } from "@alert/core/stores";
@@ -10,7 +11,7 @@ import { serviceDb } from "./supabase-service";
 
 const LINES = "position, product_slug, option_key, option_label, name, qty, unit_price_cents";
 const BASE =
-  "id, number, channel, status, fulfilment, payment_method, contact, address, subtotal_cents, delivery_cents, total_cents, wallet_cents, paid_at, created_at";
+  "id, number, channel, status, fulfilment, payment_method, contact, address, subtotal_cents, delivery_cents, delivery_heavy_cents, delivery_remote_cents, total_cents, wallet_cents, paid_at, created_at";
 // One order also brings its missing items; the list doesn't need them.
 // A collection order also brings its store (address, hours, phone) for the collection pass.
 const SELECT_ONE = `${BASE}, order_lines(${LINES}, ${SHORTFALL_EMBED}), order_events(kind, at, status), collect_store:locations!orders_collect_location_id_fkey(${STORE_SELECT})`;
@@ -27,6 +28,8 @@ type Row = {
   address: unknown;
   subtotal_cents: number;
   delivery_cents: number;
+  delivery_heavy_cents: number;
+  delivery_remote_cents: number;
   total_cents: number;
   wallet_cents: number;
   paid_at: string | null;
@@ -92,6 +95,8 @@ function toOrder(row: Row): ShopperOrder {
       })),
     subtotalCents: row.subtotal_cents,
     deliveryCents: row.delivery_cents,
+    deliveryHeavyCents: row.delivery_heavy_cents,
+    deliveryRemoteCents: row.delivery_remote_cents,
     totalCents: row.total_cents,
     walletCents: row.wallet_cents,
     ...(row.paid_at ? { paidAt: new Date(row.paid_at).toISOString() } : {}),
@@ -158,4 +163,15 @@ export async function readOrders(): Promise<ShopperOrder[]> {
 export async function readOrderAsServer(number: string): Promise<ShopperOrder | null> {
   if (!/^AS-\d{6,9}$/.test(number)) return null;
   return readOrderWith(serviceDb(), number, null);
+}
+
+/**
+ * The courier parcel for one of the shopper's own orders (`orderDbId` from readOrder, which already
+ * checked it's theirs): the live shipment only, never a failed booking's staff notes.
+ */
+export async function readShipment(orderDbId: string): Promise<Shipment | null> {
+  const db = await shopperDb();
+  const { data } = await db.from("shipments").select(SHIPMENT_SELECT).eq("order_id", orderDbId);
+  const shipment = currentShipment(data ?? []);
+  return shipment && shipment.tracking_ref && shipment.status !== "failed" && shipment.status !== "cancelled" ? shipment : null;
 }

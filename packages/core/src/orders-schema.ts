@@ -2,8 +2,10 @@
  * Validation for checkout input and stored orders (server side: carries Zod).
  */
 import { z } from "zod";
+import { addressSchema } from "./address-schema";
 import { bagLineSchema } from "./bag";
-import { SA_PROVINCES } from "./orders";
+
+export { addressSchema };
 
 const phone = z
   .string()
@@ -14,17 +16,6 @@ export const contactSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(60),
   phone,
   email: z.union([z.email("Enter a valid email").max(120), z.literal("")]).optional(),
-});
-
-export const addressSchema = z.object({
-  street: z.string().trim().min(3, "Enter a street address").max(100),
-  suburb: z.string().trim().min(2, "Enter a suburb").max(60),
-  city: z.string().trim().min(2, "Enter a city or town").max(60),
-  province: z.enum(SA_PROVINCES, "Choose a province"),
-  postalCode: z
-    .string()
-    .trim()
-    .regex(/^\d{4}$/, "Postal codes have 4 digits"),
 });
 
 export const checkoutSchema = z
@@ -38,6 +29,13 @@ export const checkoutSchema = z
     useWallet: z.boolean().optional(),
     /** The store a collection order is collected from. The server checks it offers collection. */
     storeId: z.string().uuid().optional(),
+    /** Courier orders: the courier's sealed answer about the address, from the delivery check. */
+    deliveryCheck: z.string().max(1000).optional(),
+    /**
+     * Courier orders: the delivery charge the shopper was shown. The server works it out again and
+     * refuses, with the new figure, if they differ; it never charges what the shopper didn't see.
+     */
+    expectedDeliveryCents: z.number().int().nonnegative().max(10_000_000).optional(),
   })
   .refine((v) => v.method === "collect" || v.address, { message: "Enter a delivery address", path: ["address"] });
 

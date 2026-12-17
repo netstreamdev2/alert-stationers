@@ -2,6 +2,7 @@
 
 // Client component: light entry points only.
 import type { PricedLine } from "@alert/core";
+import { deliveryAmountText, freeDeliveryText, reachText, remoteNoteText, type AddressReach, type DeliveryCharge } from "@alert/core/delivery";
 import { formatRand } from "@alert/core/money";
 import type { Store } from "@alert/core/stores";
 import {
@@ -9,15 +10,16 @@ import {
   DELIVERY_OPTIONS,
   PAYMENT_OPTIONS,
   SA_PROVINCES,
-  deliveryFeeCents,
   vatIncludedCents,
   walletToApply,
   type FulfilmentMethod,
   type PaymentMethod,
 } from "@alert/core/orders";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { startCheckout } from "@/app/actions/checkout";
+import { checkDelivery } from "@/app/actions/delivery";
+import { DeliveryRows } from "@/components/delivery/delivery-rows";
 import { ShieldCheckIcon } from "@/components/icons";
 import { ChoiceCard, Field, StepHeading, inputClass } from "./fields";
 import { StorePicker } from "./store-picker";
@@ -30,10 +32,38 @@ export const DEMO_DETAILS = {
 };
 
 const emptyAddress = { street: "", suburb: "", city: "", province: "Gauteng" as string, postalCode: "" };
+type AddressInput = typeof emptyAddress;
+
+/** Complete enough to ask the courier about (the server checks it properly). */
+const addressReady = (a: AddressInput) =>
+  a.street.trim().length >= 3 &&
+  a.suburb.trim().length >= 2 &&
+  a.city.trim().length >= 2 &&
+  /^\d{4}$/.test(a.postalCode.trim()) &&
+  (SA_PROVINCES as readonly string[]).includes(a.province);
+const addressKey = (a: AddressInput) =>
+  [a.street, a.suburb, a.city, a.province, a.postalCode].map((v) => v.trim().replace(/\s+/g, " ").toLowerCase()).join("|");
+
+/** Courier delivery before the address is known (the server's estimate for this bag). */
+export interface DeliveryEstimateProps {
+  charge: DeliveryCharge;
+  freeShortCents: number | null;
+  freeFromCents: number | null;
+  remoteCents: number;
+}
+
+/** The courier's sealed answer for one address, and the charge it gives. */
+interface Checked {
+  key: string;
+  reach: AddressReach;
+  token: string;
+  charge: DeliveryCharge;
+}
 
 export function CheckoutForm({
   lines,
   subtotalCents,
+  delivery,
   email,
   saved,
   testMode,
@@ -42,6 +72,7 @@ export function CheckoutForm({
 }: {
   lines: PricedLine[];
   subtotalCents: number;
+  delivery: DeliveryEstimateProps;
   /** The signed-in account's email: order updates go there. Not editable here. */
   email: string;
   saved: { name: string; phone: string };
@@ -62,24 +93,91 @@ export function CheckoutForm({
   const [pending, startTransition] = useTransition();
   const [useWallet, setUseWallet] = useState(false);
   const [storeId, setStoreId] = useState<string | null>(stores.length === 1 ? stores[0]!.id : null);
+  const [estimate, setEstimate] = useState(delivery);
+  const [checked, setChecked] = useState<Checked | null>(null);
+  const [checkingKey, setCheckingKey] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const ticket = useRef(0);
 
-  const delivery = deliveryFeeCents(method, subtotalCents);
-  const total = subtotalCents + delivery;
+  // What delivery costs is the server's answer: the bag's estimate, then the courier's answer for
+  // the address as typed. An answer for an address since changed no longer counts.
+  const key = addressKey(address);
+  const ready = addressReady(address);
+  const fresh = checked !== null && checked.key === key ? checked : null;
+  const courierCharge = fresh?.charge ?? estimate.charge;
+  const deliveryCents = method === "courier" ? courierCharge.totalCents : 0;
+  const total = subtotalCents + deliveryCents;
   const walletOffer = walletToApply(total, walletCents);
   const fromWallet = useWallet ? walletOffer : 0;
   const toPay = total - fromWallet;
-  const freeFrom = DELIVERY_OPTIONS.courier.freeFromCents;
+  const freeNudge = freeDeliveryText(estimate.freeShortCents, estimate.freeFromCents, courierCharge);
+  const remoteNote = remoteNoteText(estimate.remoteCents);
+  const checking = checkingKey === key && !fresh;
+  const reachNote = fresh ? reachText(fresh.reach, fresh.charge.remoteCents) : null;
+
+  // Ask the courier about the address once it's complete and the shopper pauses typing.
+  useEffect(() => {
+    if (method !== "courier" || !ready || fresh) return;
+    const mine = ++ticket.current;
+    const asked = { ...address };
+    const timer = window.setTimeout(() => {
+      setCheckingKey(key);
+      void checkDelivery(asked).then((result) => {
+        if (mine !== ticket.current) return;
+        setCheckingKey((k) => (k === key ? null : k));
+        if (result.ok) {
+          const check = result.answer.check;
+          if (check) setChecked({ key, reach: check.reach, token: check.token, charge: result.answer.charge });
+          setCheckError(null);
+        } else if (result.signIn) {
+          router.push("/sign-in?next=/checkout");
+        } else {
+          setCheckError(result.error);
+        }
+      });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [method, ready, fresh, key, address, router]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
     startTransition(async () => {
+      let current = method === "courier" ? fresh : null;
+      if (method === "courier" && !current && ready) {
+        // Ask first, so any surcharge is on screen before the shopper is asked to pay it.
+        ticket.current++;
+        setCheckingKey(key);
+        const asked = await checkDelivery(address);
+        setCheckingKey((k) => (k === key ? null : k));
+        if (!asked.ok) {
+          if (asked.signIn) {
+            router.push("/sign-in?next=/checkout");
+            return;
+          }
+          setErrors(asked.fields ?? {});
+          setFormError(asked.error);
+          return;
+        }
+        const check = asked.answer.check;
+        if (check) {
+          current = { key, reach: check.reach, token: check.token, charge: asked.answer.charge };
+          setChecked(current);
+          setCheckError(null);
+        }
+        if (asked.answer.charge.totalCents !== deliveryCents) {
+          setFormError(`Delivery to this address is ${formatRand(asked.answer.charge.totalCents)}. Check your total, then continue.`);
+          return;
+        }
+      }
       const result = await startCheckout({
         method,
         payment,
         contact,
         useWallet: fromWallet > 0,
-        ...(method === "courier" ? { address } : {}),
+        ...(method === "courier"
+          ? { address, expectedDeliveryCents: deliveryCents, ...(current ? { deliveryCheck: current.token } : {}) }
+          : {}),
         ...(method === "collect" && storeId ? { storeId } : {}),
       });
       if (result.ok) {
@@ -90,6 +188,13 @@ export function CheckoutForm({
       if (result.signIn) {
         router.push("/sign-in?next=/checkout");
         return;
+      }
+      // Delivery changed since it was shown (prices or the bag): show the new figure; the next
+      // press sends it.
+      const changed = result.delivery;
+      if (changed) {
+        if (current) setChecked({ ...current, charge: changed });
+        else setEstimate((e) => ({ ...e, charge: changed }));
       }
       setErrors(result.fields ?? {});
       setFormError(result.error);
@@ -119,26 +224,21 @@ export function CheckoutForm({
             <StepHeading n={1} title="Delivery or collection" />
           </div>
           <div className="mt-4 grid grid-cols-1 gap-3">
-            {(Object.keys(DELIVERY_OPTIONS) as FulfilmentMethod[]).map((key) => {
-              const fee = deliveryFeeCents(key, subtotalCents);
-              return (
-                <ChoiceCard
-                  key={key}
-                  name="method"
-                  value={key}
-                  checked={method === key}
-                  onChange={(v) => setMethod(v as FulfilmentMethod)}
-                  title={DELIVERY_OPTIONS[key].label}
-                  detail={DELIVERY_OPTIONS[key].detail}
-                  aside={fee === 0 ? "Free" : formatRand(fee)}
-                />
-              );
-            })}
+            {(Object.keys(DELIVERY_OPTIONS) as FulfilmentMethod[]).map((option) => (
+              <ChoiceCard
+                key={option}
+                name="method"
+                value={option}
+                checked={method === option}
+                onChange={(v) => setMethod(v as FulfilmentMethod)}
+                title={DELIVERY_OPTIONS[option].label}
+                detail={DELIVERY_OPTIONS[option].detail}
+                aside={option === "courier" ? deliveryAmountText(courierCharge.totalCents) : "Free"}
+              />
+            ))}
           </div>
-          {method === "courier" && freeFrom && delivery > 0 ? (
-            <p className="mt-2 text-[13px] text-pink">Add {formatRand(freeFrom - subtotalCents)} more for free delivery.</p>
-          ) : null}
-          <p className="mt-2 text-[12px] text-muted">Demo delivery rates, not Alert Stationers&rsquo; final pricing.</p>
+          {method === "courier" && freeNudge ? <p className="mt-2 text-[13px] text-pink">{freeNudge.title}.</p> : null}
+          {testMode ? <p className="mt-2 text-[12px] text-muted">Test delivery prices, not Alert Stationers&rsquo; final pricing.</p> : null}
         </section>
 
         <section className="glass rounded-card p-5 sm:p-7" aria-labelledby="step-details">
@@ -265,6 +365,15 @@ export function CheckoutForm({
                 )}
               </Field>
             </div>
+            <p role="status" aria-live="polite" className="mt-4 min-h-5 text-[13px] leading-snug">
+              {checking ? (
+                <span className="text-muted motion-safe:animate-pulse">Checking delivery to this address&hellip;</span>
+              ) : checkError ? (
+                <span className="font-medium text-error">{checkError}</span>
+              ) : reachNote ? (
+                <span className="text-ink-soft">{reachNote}</span>
+              ) : null}
+            </p>
           </section>
         ) : null}
 
@@ -314,10 +423,14 @@ export function CheckoutForm({
               <dt className="text-ink-soft">Subtotal</dt>
               <dd className="tabular-nums">{formatRand(subtotalCents)}</dd>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-ink-soft">{method === "courier" ? "Delivery" : "Collection"}</dt>
-              <dd className="tabular-nums">{delivery === 0 ? "Free" : formatRand(delivery)}</dd>
-            </div>
+            {method === "courier" ? (
+              <DeliveryRows charge={courierCharge} />
+            ) : (
+              <div className="flex justify-between">
+                <dt className="text-ink-soft">Collection</dt>
+                <dd>Free</dd>
+              </div>
+            )}
             {fromWallet > 0 ? (
               <div className="flex justify-between font-semibold text-success">
                 <dt>From your wallet</dt>
@@ -325,6 +438,7 @@ export function CheckoutForm({
               </div>
             ) : null}
           </dl>
+          {method === "courier" && !fresh && remoteNote ? <p className="mt-2 text-[12px] leading-snug text-muted">{remoteNote}</p> : null}
           {walletOffer > 0 ? (
             <div className="mt-4">
               <WalletOffer

@@ -41,6 +41,15 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   for (const l of levels ?? []) stockBy.set(l.variant_id, (stockBy.get(l.variant_id) ?? 0) + l.on_hand);
   const problem = storeProblem(p, variants ?? []);
   const dims = (p.dimensions_mm ?? null) as { l?: number; w?: number; h?: number } | null;
+  // Where the weight came from: the bag's delivery estimate leans on it; packed boxes refine guesses.
+  const weightFrom =
+    p.weight_source === "staff"
+      ? "Typed in by staff."
+      : p.weight_source === "learned"
+        ? `Learned from ${p.weight_boxes} weighed ${p.weight_boxes === 1 ? "box" : "boxes"}. Type a weight to replace it.`
+        : p.weight_source === "estimate"
+          ? "An estimate from the product's name, corrected as packed boxes are weighed. Type a weight to replace it."
+          : "No weight yet: delivery estimates use a 500 g stand-in until it has one.";
   const sortedAisles = (aisles ?? []).map((a) => ({ ...a, subcategories: [...a.subcategories].sort((x, y) => x.position - y.position) }));
   const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:3000";
 
@@ -156,7 +165,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           </Row>
         </Section>
 
-        <Section title="Shipping" description="Used to quote courier delivery.">
+        <Section title="Shipping" description={`Used to work out courier delivery: heavy or bulky orders pay a surcharge. ${weightFrom}`}>
           <Row cols={4}>
             <Field label="Weight (g)">
               <Input name="weight_grams" type="number" min={1} defaultValue={p.weight_grams ?? ""} />

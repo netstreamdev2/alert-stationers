@@ -57,21 +57,38 @@ A public HTTPS address must receive ITNs during development. **Decision needed:*
 - **Endpoints used by the plugin:** `POST rates` and `POST rates/opt-in` (quotes and add-ons such as insurance), `POST shipments` (book), `GET shipments?tracking_reference=` (track), `GET shipments/label?id=` (waybill PDF), and `GET pickup-points?order_closest=true&search=` (lockers).
 - **Rate request shape:** `collection_address` and `delivery_address` (`company`, `street_address`, `local_area`, `city`, `zone`, `country`, `code`), `parcels[]` (`submitted_length_cm`, `submitted_width_cm`, `submitted_height_cm`, `submitted_weight_kg`, `submitted_description`, `item_count`), `declared_value` (for insurance), `account_id` and `opt_in_rates`.
 - **Webhooks exist** (ShipLogic's docs have a webhooks section and per-account subscriptions). *Unverified:* the payload and whether they're signed. ShipLogic's docs site blocks automated reading, so we confirm both in the sandbox.
-- *Unverified:* self-serve sandbox registration (one third-party guide says `tcg-sandbox.shiplogic.com/register`). Another says rates come back excluding VAT. Both need checking.
+- *Unverified:* self-serve sandbox registration (one third-party guide says `tcg-sandbox.shiplogic.com/register`). Needs checking.
+- **Rates** (sandbox, 2026-12-16): each comes back including VAT (`rate`) with `rate_excluding_vat` beside it, the charged weight (whole kg, rounded up) and the service level. Remote towns are offered only *regional* services. A made-up address gives an empty list and the message "could not geocode delivery address".
 
 ### How we build it securely
-- **Rates only from the server.** At checkout the server asks for a rate using the store's collection address, the shopper's address and parcels built from variant weights and sizes (`weight_grams` and `dimensions_mm` already exist on variants). The server saves the quote with an expiry and links it to the order. The browser never sends a delivery price.
-- **Delivery pricing** (client decision): charge the live Courier Guy rate (plus any markup), or charge from a price table the client sets (flat, by zone, free above a threshold) and keep the courier rate as our cost. Either way the rule lives in one place on the server.
+- **Rates only from the server,** built from the store's collection address, the shopper's address and parcels from product weights and sizes. The browser never sends a delivery price. How delivery is priced: below.
 - **Booking** happens after payment. Staff press "Book courier" in the admin, or it happens automatically when an order is packed. We store the tracking reference and the waybill PDF (private storage, staff-only).
 - **Tracking:** we treat a webhook only as a nudge. We **re-fetch the status from the API** instead of trusting the webhook body, so a forged webhook can't change an order. A scheduled poll catches anything a webhook missed. Each status change is appended to `order_events` and reaches web and app through Realtime.
 - **The API key** stays server-side. All courier calls go through one module, with timeouts and retries, and the rest of the code never calls ShipLogic directly.
 
+### Delivery pricing (built 2026-12-16; the amounts are test values until the client sets them)
+- **What the shopper pays:** a flat standard fee, free once the goods reach a set amount, plus a **large or heavy order** charge by weight band, plus an **outlying area** charge when the courier reaches the address only on its regional services. Free delivery waives the standard fee only, and the bag and checkout say so. Collection is free.
+- **The owner sets the amounts** in the admin (Settings, Courier delivery): the fee, the free-delivery amount, up to 4 weight bands and the outlying area charge (`shop_settings`). The rule itself is `@alert/core/delivery`, shared by the web, the app and the server.
+- **The weight:** the boxes the order packs into (`@alert/core/courier`), by scale weight or by size (length × width × height ÷ 5000), whichever is more. A product nobody has weighed yet carries an estimate (`products.weight_source`).
+- **The address check:** at checkout the server asks the courier for a quote (signed-in shoppers only, 30 checks per 10 minutes). The answer comes back sealed (encrypted, for that shopper, address and boxes), and placing the order works the price out again. If it isn't what the shopper saw, they get the new figure before anything is created. If the courier doesn't answer, nothing is added.
+- **What the courier charges** is for staff only (`delivery_costs`: the quote at checkout, then the booked price). The admin's order page shows it beside what the customer paid.
+- **Weighing:** a courier order can't be marked packed until each box's size and scale weight are recorded (admin or Alert Picker). Those boxes are what the courier is booked with, and they move the products' estimated weights towards the real ones.
+- **Before choosing the amounts,** compare them with the client's own Courier Guy rates (C5). At the sandbox's prices the test fee doesn't cover even a small parcel, and outlying towns cost the courier only slightly more than the main centres.
+
 ### What needs the client
 - A **Courier Guy business account** (account number, terms, and production API keys sent to us securely).
 - **Collection address(es)** and collection days and times for each dispatching store.
-- **Weights and sizes** for products (columns in the Excel product import), and their standard box sizes.
-- The **delivery pricing** rule, a free-delivery threshold, and an **insurance** policy (declared value).
+- **Weights and sizes** for products (columns in the Excel product import), and the boxes they pack into (C6). Until then: estimates, and placeholder boxes of 30 × 20 × 15, 40 × 30 × 25 and 60 × 40 × 40 cm.
+- The **delivery amounts** (C5), and an **insurance** policy (declared value).
 - Whether to offer **Courier Guy lockers** as a cheaper option. The API supports them; it's a later add-on.
+
+### Courier account settings (set the same in the sandbox and on the client's live account)
+- **Require approval for shipments: off.** Staff already approve a booking in our admin (MFA, audited); a second approval in the courier's portal would stall bookings.
+- **Automatically add new addresses to the address book: off.** Every customer's home address would otherwise be copied into the courier's address book (POPIA: collect the minimum).
+- **Hide collection details, the delivery contact and the service level on the public tracking page: on.** The short tracking number is all anyone needs to open that page.
+- **Remove tracking from the public page 7 days after delivery: on.** Our store keeps its own copy of every update; API access isn't affected.
+- **Hide the account top-up option:** off for now; depends on whether the live account is prepaid or on credit (C3).
+- Sandbox keys work only on `https://api.shiplogic.com/` (`SHIPLOGIC_BASE_URL`); live keys on `https://api.portal.thecourierguy.co.za/` (the default). Checked 2026-12-15.
 
 ---
 

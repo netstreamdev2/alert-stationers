@@ -1,9 +1,11 @@
+import { orderDeliveryParts } from "@alert/core/delivery";
 import { formatRand } from "@alert/core/money";
 import { lineOutcome, orderMoney, type LineOutcome, type Order, type Shortfall } from "@alert/core/orders";
 import { formatDateTimeSA } from "@alert/core/time";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
+import { DeliveryRows } from "@/components/delivery-rows";
 import { Press } from "@/components/press";
 import { Tag } from "@/components/product-ui";
 import { Text } from "@/components/text";
@@ -120,10 +122,21 @@ export function OrderItems({ order, shortfalls }: { order: Order; shortfalls: Sh
 
       <View style={[styles.totals, { borderTopColor: c.line }]}>
         <Row label="Subtotal" value={formatRand(order.subtotalCents)} />
-        <Row
-          label={order.method === "collect" ? "Collection" : "Delivery"}
-          value={order.deliveryCents === 0 ? "Free" : formatRand(order.deliveryCents)}
-        />
+        {order.method === "collect" ? (
+          <Row label="Collection" value="Free" />
+        ) : (
+          <DeliveryRows
+            charge={{
+              ...orderDeliveryParts({
+                deliveryCents: order.deliveryCents,
+                heavyCents: order.deliveryHeavyCents ?? 0,
+                remoteCents: order.deliveryRemoteCents ?? 0,
+              }),
+              // The band isn't kept with the order, so the line says "by weight or box size".
+              heavyOverKg: null,
+            }}
+          />
+        )}
         <Row label={changed ? "You paid" : "Total"} value={formatRand(order.totalCents)} strong rule />
         {money.walletCents > 0 ? (
           <Row

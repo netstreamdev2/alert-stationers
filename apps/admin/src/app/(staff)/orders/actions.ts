@@ -1,5 +1,6 @@
 "use server";
 
+import { BOX_GRAMS, BOX_SIDE_CM, MAX_BOXES } from "@alert/core/courier";
 import { revalidatePath } from "next/cache";
 import type { DbOrderStatus } from "@/lib/orders";
 import { requireStaff } from "@/lib/staff";
@@ -21,10 +22,42 @@ export async function advanceOrder(orderId: unknown, expected: unknown, note: un
     p_note: typeof note === "string" ? note.slice(0, 300) : undefined,
   });
   if (error) {
+    // A courier order can't be packed until its boxes are weighed: the database says so in words.
+    if (error.code === "PT409" && error.message.startsWith("Weigh the box")) return { ok: false, error: error.message };
     return {
       ok: false,
       error: error.code === "PT409" ? "Someone else just updated this order. It's been reloaded." : "Couldn't update the order. Try again.",
     };
+  }
+  revalidatePath("/orders", "layout");
+  return { ok: true };
+}
+
+export type BoxInput = { lengthCm: number; widthCm: number; heightCm: number; weightGrams: number };
+
+/**
+ * Records the boxes a courier order is packed in (replacing any recorded before): each one's size in
+ * whole cm and its weight on the scale in grams. The database checks the role, the order's step and
+ * every number again, and refuses once the courier is booked.
+ */
+export async function saveParcels(orderId: unknown, boxes: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof orderId !== "string" || !UUID.test(orderId) || !Array.isArray(boxes) || boxes.length < 1 || boxes.length > MAX_BOXES)
+    return { ok: false, error: "Something went wrong." };
+  const whole = (v: unknown, { min, max }: { min: number; max: number }): v is number =>
+    Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+  const clean: BoxInput[] = [];
+  for (const raw of boxes as unknown[]) {
+    const b = (raw ?? {}) as Partial<Record<keyof BoxInput, unknown>>;
+    if (!whole(b.lengthCm, BOX_SIDE_CM) || !whole(b.widthCm, BOX_SIDE_CM) || !whole(b.heightCm, BOX_SIDE_CM) || !whole(b.weightGrams, BOX_GRAMS))
+      return { ok: false, error: "Each box needs its size in whole cm (1 to 300) and its weight (10 g to 70 kg)." };
+    clean.push({ lengthCm: b.lengthCm, widthCm: b.widthCm, heightCm: b.heightCm, weightGrams: b.weightGrams });
+  }
+  const db = await staffDb();
+  const { error } = await db.rpc("order_set_parcels", { p_order: orderId, p_parcels: clean });
+  if (error) {
+    const known = ["PT403", "PT404", "PT409", "PT422"].includes(error.code ?? "");
+    return { ok: false, error: known ? `${error.message}.` : "Couldn't save the boxes. Try again." };
   }
   revalidatePath("/orders", "layout");
   return { ok: true };
@@ -236,4 +269,49 @@ export async function resetPicks(orderId: unknown): Promise<StaffActionResult> {
   const db = await staffDb();
   const { error } = await db.rpc("order_pick_reset", { p_order: orderId });
   return error ? { ok: false, error: pickError(error) } : { ok: true };
+}
+
+// ─── Courier ──────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Calls the store's courier API as this staff member (their own access token): the store holds the
+ * courier key, and checks their role and MFA again. The admin never talks to the courier.
+ */
+async function storeApi(path: string, init: { method: "POST"; body?: unknown }): Promise<{ ok: boolean; body: Record<string, unknown> }> {
+  const db = await staffDb();
+  const {
+    data: { session },
+  } = await db.auth.getSession();
+  if (!session) return { ok: false, body: { error: "Sign in again." } };
+  try {
+    const response = await fetch(`${process.env.WEB_ORIGIN}${path}`, {
+      method: init.method,
+      headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(45_000),
+    });
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    return { ok: response.ok, body };
+  } catch {
+    return { ok: false, body: { error: "The store didn't answer. Try again." } };
+  }
+}
+
+/** Book a packed courier order. The store makes the booking and records the tracking number. */
+export async function bookCourier(orderId: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof orderId !== "string" || !UUID.test(orderId)) return { ok: false, error: "Something went wrong." };
+  const { ok, body } = await storeApi("/api/v1/staff/shipments", { method: "POST", body: { orderId } });
+  revalidatePath("/orders", "layout");
+  return ok ? { ok: true } : { ok: false, error: typeof body.error === "string" ? body.error : "Couldn't book the courier." };
+}
+
+/** Ask the courier where the parcel is now. */
+export async function checkCourier(shipmentId: unknown): Promise<StaffActionResult> {
+  await requireStaff(["order_handler"]);
+  if (typeof shipmentId !== "string" || !UUID.test(shipmentId)) return { ok: false, error: "Something went wrong." };
+  const { ok, body } = await storeApi(`/api/v1/staff/shipments/${shipmentId}/refresh`, { method: "POST" });
+  revalidatePath("/orders", "layout");
+  return ok ? { ok: true } : { ok: false, error: typeof body.error === "string" ? body.error : "Couldn't reach the courier." };
 }

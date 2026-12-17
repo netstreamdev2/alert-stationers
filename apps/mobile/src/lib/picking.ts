@@ -4,6 +4,7 @@
  * what counts: a scan of something not in the order, or one too many, is refused there. Counts are
  * shared live with the admin's pick list.
  */
+import type { ParcelLine, RecordedBox } from "@alert/core/courier";
 import { pickKey, pickNeed, type ShortfallChoice } from "@alert/core/orders";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -333,10 +334,16 @@ export interface PickOrder {
   collect: boolean;
   claim: Claim | null;
   rows: PickRow[];
+  /** A courier order's boxes as weighed (none yet: they're weighed once everything is in). */
+  boxes: RecordedBox[];
+  /** What's in the box so far, by product, for suggesting the box to weigh. */
+  goods: ParcelLine[];
 }
 
+type ParcelRow = { position: number; length_cm: number; width_cm: number; height_cm: number; weight_grams: number };
+
 const ORDER_SELECT =
-  `${CLAIM_SELECT}, id, number, status, created_at, fulfilment, order_lines(position, variant_id, sku, name, option_label, qty, short_qty, unit_price_cents, variants(barcode, image, swatch, products(image, brand, description, specs, weight_grams, dimensions_mm, gallery)), order_shortfalls(id, qty, reason, choice, resolved_at, alternative_variant_id, alternative_name, alternative_image, alternative:variants!order_shortfalls_alternative_variant_id_fkey(sku, barcode)), order_picks(alternative, qty))`;
+  `${CLAIM_SELECT}, id, number, status, created_at, fulfilment, order_lines(position, variant_id, sku, name, option_label, qty, short_qty, unit_price_cents, variants(barcode, image, swatch, products(image, brand, description, specs, weight_grams, dimensions_mm, gallery)), order_shortfalls(id, qty, reason, choice, resolved_at, alternative_variant_id, alternative_name, alternative_image, alternative:variants!order_shortfalls_alternative_variant_id_fkey(sku, barcode)), order_picks(alternative, qty)), order_parcels(position, length_cm, width_cm, height_cm, weight_grams)`;
 
 export function usePickOrder(number: string, enabled: boolean) {
   const client = useQueryClient();
@@ -361,6 +368,7 @@ export function usePickOrder(number: string, enabled: boolean) {
         fulfilment: string;
         order_claims: ClaimRow[];
         order_lines: LineRow[];
+        order_parcels: ParcelRow[];
       };
       // Shelf locations are stock data; a picker without stock access just gets the list unsorted.
       const { data: shelves } = await db
@@ -372,10 +380,23 @@ export function usePickOrder(number: string, enabled: boolean) {
         );
       const shelfBy = new Map((shelves ?? []).map((s) => [s.variant_id, s.bin_location]));
       const rows: PickRow[] = [];
+      const goods: ParcelLine[] = [];
       for (const l of [...o.order_lines].sort((a, b) => a.position - b.position)) {
         const { s, state } = lineState(l);
         const image = l.variants?.image ?? l.variants?.products?.image ?? null;
         const need = pickNeed(state);
+        // In the box: what's been counted, the item ordered or the alternative (whose size isn't known here).
+        const boxed = Math.min(need, l.order_picks.find((p) => !p.alternative)?.qty ?? 0);
+        const boxedInstead = Math.min(pickNeed(state, true), l.order_picks.find((p) => p.alternative)?.qty ?? 0);
+        if (boxed > 0) {
+          goods.push({
+            qty: boxed,
+            name: l.name,
+            weightGrams: l.variants?.products?.weight_grams ?? null,
+            dimensionsMm: (l.variants?.products?.dimensions_mm ?? null) as ParcelLine["dimensionsMm"],
+          });
+        }
+        if (boxedInstead > 0) goods.push({ qty: boxedInstead, name: s?.alternative_name ?? "Alternative", weightGrams: null, dimensionsMm: null });
         rows.push({
           key: pickKey(l.position, false),
           position: l.position,
@@ -431,6 +452,10 @@ export function usePickOrder(number: string, enabled: boolean) {
         collect: o.fulfilment === "collect",
         claim: toClaim(o.order_claims),
         rows,
+        boxes: [...(o.order_parcels ?? [])]
+          .sort((a, b) => a.position - b.position)
+          .map((b) => ({ lengthCm: b.length_cm, widthCm: b.width_cm, heightCm: b.height_cm, weightGrams: b.weight_grams })),
+        goods,
       };
     },
   });
@@ -500,6 +525,25 @@ export function usePickOrder(number: string, enabled: boolean) {
     onSettled: () => client.invalidateQueries({ queryKey: key }),
   });
 
+  /**
+   * Records the boxes a courier order goes in, replacing any recorded before. The database checks
+   * every number again, and refuses once the courier is booked.
+   */
+  const saveBoxes = useMutation({
+    mutationFn: async (boxes: RecordedBox[]) => {
+      const { error } = await db.rpc("order_set_parcels", {
+        p_order: orderId ?? "",
+        p_parcels: boxes.map((b) => ({ lengthCm: b.lengthCm, widthCm: b.widthCm, heightCm: b.heightCm, weightGrams: b.weightGrams })),
+      });
+      if (error) {
+        const e = pickerError(error, "Couldn't save the boxes. Check the connection.");
+        if (!/[.!?]$/.test(e.message)) e.message += ".";
+        throw e;
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+
   const markPacked = useMutation({
     mutationFn: async () => {
       const { error } = await db.rpc("order_advance", { p_order: orderId ?? "", p_expected: "paid" });
@@ -511,5 +555,5 @@ export function usePickOrder(number: string, enabled: boolean) {
     },
   });
 
-  return { query, scan, reportMissing, markPacked };
+  return { query, scan, reportMissing, saveBoxes, markPacked };
 }

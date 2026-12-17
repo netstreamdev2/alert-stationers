@@ -25,7 +25,10 @@ export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   const details = typeof body === "object" && body && "details" in body ? body.details : null;
   const placed = await placeOrder(db, { id: user.id, email: user.email, createdAt: user.created_at }, details, "app");
-  if (!placed.ok) return Response.json({ error: placed.error, fields: placed.fields ?? {} }, { status: 422 });
+  if (!placed.ok) {
+    // delivery: the charge as it is now, when it isn't what the app showed.
+    return Response.json({ error: placed.error, fields: placed.fields ?? {}, ...(placed.delivery ? { delivery: placed.delivery } : {}) }, { status: 422 });
+  }
 
   // Paid in full from the wallet: nothing to pay, so no payment page.
   if (placed.paid) return Response.json({ number: placed.number, paid: true }, { headers: { "Cache-Control": "no-store" } });

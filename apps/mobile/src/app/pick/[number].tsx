@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { draftFromBox, gramsToKg, packingBoxOf, recordedGrams, suggestedBoxes, type RecordedBox } from "@alert/core/courier";
 import { ChoiceSheet } from "@/components/choice-sheet";
 import { ErrorState, Label, LoadingState, ScreenHeader } from "@/components/chrome";
 import { CheckIcon, ScanIcon } from "@/components/icons";
@@ -24,6 +25,7 @@ import { useKeyboardHeight } from "@/lib/keyboard";
 import { Press } from "@/components/press";
 import { describe, ScanPop, type Outcome, type Source } from "@/components/scan-pop";
 import { Text } from "@/components/text";
+import { WeighSheet } from "@/components/weigh-sheet";
 import { pickKey } from "@alert/core/orders";
 import { useAccount } from "@/lib/account";
 import { stillHere } from "@/lib/handheld";
@@ -69,7 +71,7 @@ export default function PickOrderScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { number } = useLocalSearchParams<{ number: string }>();
-  const { query, scan, reportMissing, markPacked } = usePickOrder(number, true);
+  const { query, scan, reportMissing, saveBoxes, markPacked } = usePickOrder(number, true);
   // Only the person who took the order picks it; anyone else can look.
   const { account } = useAccount();
   const me = account?.id ?? null;
@@ -91,6 +93,8 @@ export default function PickOrderScreen() {
   const [sound, setSound] = useState(true);
   const play = useScanSounds(sound);
   const [viewing, setViewing] = useState<string | null>(null);
+  // Weighing a courier order's boxes, once everything is in them.
+  const [weighing, setWeighing] = useState(false);
   const busy = useRef(false);
   const waitingScans = useRef<string[]>([]);
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -219,7 +223,7 @@ export default function PickOrderScreen() {
 
   // On a handheld every squeeze of the trigger is one item: count each, in order, dropping none.
   // Not while a drawer or the camera covers the list, so a count never happens out of sight.
-  const canScan = query.data?.status === "paid" && !viewing && !scanning && !asking;
+  const canScan = query.data?.status === "paid" && !viewing && !scanning && !asking && !weighing;
   const ask = () => {
     setRefused(null);
     setAsking(true);
@@ -313,6 +317,20 @@ export default function PickOrderScreen() {
         : waiting > 0
           ? "Waiting on missing items: the customer is choosing"
           : null;
+  // A courier order is weighed once everything is in the box: its size and weight go to the courier.
+  const courier = !order.collect;
+  const weighFirst = courier && order.boxes.length === 0 && !blocker;
+  const openWeigh = () => {
+    saveBoxes.reset();
+    setWeighing(true);
+  };
+  const weighed = (boxes: RecordedBox[]) =>
+    saveBoxes.mutate(boxes, {
+      onSuccess: () => {
+        setWeighing(false);
+        tell({ ok: true, text: `Weighed: ${boxesText(boxes)}. Mark it packed once it's sealed.` });
+      },
+    });
 
   const take = () =>
     claim.mutate(order.id, {
@@ -328,6 +346,8 @@ export default function PickOrderScreen() {
       <ScreenHeader title={order.number} back />
       <ScrollView
         ref={list}
+        importantForAccessibility={weighing ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={weighing}
         // Room to scroll everything clear of whatever covers the bottom: the keyboard, or the bar.
         contentContainerStyle={[
           styles.body,
@@ -465,8 +485,8 @@ export default function PickOrderScreen() {
           keyboard > 0 && styles.hidden,
         ]}
         onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
-        accessibilityElementsHidden={keyboard > 0}
-        importantForAccessibility={keyboard > 0 ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={keyboard > 0 || weighing}
+        importantForAccessibility={keyboard > 0 || weighing ? "no-hide-descendants" : "auto"}
       >
         {packed ? (
           <Press
@@ -511,24 +531,55 @@ export default function PickOrderScreen() {
                   {hasHardwareScanner ? "Scan item" : "Pick item"}
                 </Text>
               </Press>
-            ) : (
-              <Press
-                accessibilityLabel="Mark packed"
-                accessibilityState={{ disabled: Boolean(blocker) || markPacked.isPending }}
-                disabled={Boolean(blocker) || markPacked.isPending}
-                haptic
-                onPress={() =>
-                  markPacked.mutate(undefined, {
-                    onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-                    onError: (e) => tell({ ok: false, text: e.message }),
-                  })
-                }
-                style={[styles.packButton, { backgroundColor: blocker ? c.line : c.brand }]}
-              >
-                <Text size="label" weight="bold" color={blocker ? "muted" : "onBrand"}>
-                  {markPacked.isPending ? "Saving…" : "Mark packed"}
+            ) : weighFirst ? (
+              <>
+                <Text size="small" weight="semibold" color="muted" align="center">
+                  Everything&rsquo;s in. Weigh the box for the courier.
                 </Text>
-              </Press>
+                <Press
+                  accessibilityLabel="Weigh the box"
+                  accessibilityHint="Its size and weight go to the courier"
+                  haptic
+                  onPress={openWeigh}
+                  style={[styles.packButton, { backgroundColor: c.brand }]}
+                >
+                  <Text size="label" weight="bold" color="onBrand">
+                    Weigh the box
+                  </Text>
+                </Press>
+              </>
+            ) : (
+              <>
+                {courier && order.boxes.length > 0 ? (
+                  <View style={styles.weighedRow}>
+                    <Text size="small" weight="bold" numeric style={styles.flex} numberOfLines={2}>
+                      {boxesText(order.boxes)}
+                    </Text>
+                    <Press accessibilityLabel="Change the boxes" onPress={openWeigh} style={styles.change}>
+                      <Text size="small" weight="bold" color="pink">
+                        Change
+                      </Text>
+                    </Press>
+                  </View>
+                ) : null}
+                <Press
+                  accessibilityLabel="Mark packed"
+                  accessibilityState={{ disabled: Boolean(blocker) || markPacked.isPending }}
+                  disabled={Boolean(blocker) || markPacked.isPending}
+                  haptic
+                  onPress={() =>
+                    markPacked.mutate(undefined, {
+                      onSuccess: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+                      onError: (e) => tell({ ok: false, text: e.message }),
+                    })
+                  }
+                  style={[styles.packButton, { backgroundColor: blocker ? c.line : c.brand }]}
+                >
+                  <Text size="label" weight="bold" color={blocker ? "muted" : "onBrand"}>
+                    {markPacked.isPending ? "Saving…" : "Mark packed"}
+                  </Text>
+                </Press>
+              </>
             )}
           </>
         )}
@@ -558,6 +609,14 @@ export default function PickOrderScreen() {
         />
       )}
       <ItemDrawer row={order.rows.find((r) => r.key === viewing) ?? null} onClose={() => setViewing(null)} />
+      <WeighSheet
+        open={weighing && !packed && mine}
+        start={order.boxes.length > 0 ? order.boxes.map(draftFromBox) : suggestedBoxes(order.goods)}
+        saving={saveBoxes.isPending}
+        error={saveBoxes.error?.message ?? null}
+        onSave={weighed}
+        onClose={() => setWeighing(false)}
+      />
       <ScanPop
         open={scanning && !packed && mine}
         onClose={closeScanner}
@@ -572,6 +631,13 @@ export default function PickOrderScreen() {
       />
     </View>
   );
+}
+
+/** "Medium box · 2.35 kg", or "2 boxes · 7.4 kg": what was weighed, as the scale showed it. */
+function boxesText(boxes: readonly RecordedBox[]): string {
+  const [only] = boxes;
+  if (boxes.length === 1 && only) return `${packingBoxOf(only)?.label ?? "Box of its own size"} · ${gramsToKg(only.weightGrams)}\u00a0kg`;
+  return `${boxes.length} boxes · ${gramsToKg(recordedGrams(boxes))}\u00a0kg`;
 }
 
 function Screen({ title, children }: { title: string; children: React.ReactNode }) {
@@ -960,5 +1026,7 @@ const styles = StyleSheet.create({
   },
   packButton: { height: control.button, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   scanButton: { flexDirection: "row", gap: space[2] },
+  weighedRow: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  change: { minHeight: control.round, justifyContent: "center", paddingHorizontal: space[2] },
   hidden: { opacity: 0, pointerEvents: "none" },
 });

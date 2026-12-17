@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { Order } from "@alert/core";
+import type { DeliveryCharge } from "@alert/core/delivery";
 import { refresh } from "next/cache";
 import { currentAccount } from "@/lib/account";
 import { placeOrder } from "@/lib/checkout";
@@ -10,7 +11,9 @@ import { readOrder, readOrderAsServer } from "@/lib/orders";
 import { activeProvider, recordPayment } from "@/lib/payments";
 import { shopperDb } from "@/lib/shopper";
 
-export type CheckoutResult = { ok: true; order: Order } | { ok: false; error: string; fields?: Record<string, string>; signIn?: boolean };
+export type CheckoutResult =
+  | { ok: true; order: Order }
+  | { ok: false; error: string; fields?: Record<string, string>; signIn?: boolean; delivery?: DeliveryCharge };
 
 const SIGN_IN: CheckoutResult = { ok: false, error: "Sign in to check out, so you can track your order.", signIn: true };
 

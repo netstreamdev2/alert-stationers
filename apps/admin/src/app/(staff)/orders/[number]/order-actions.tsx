@@ -7,15 +7,29 @@ import type { DbOrderStatus } from "@/lib/orders";
 import { advanceOrder, cancelUnpaidOrder } from "../actions";
 import { usePacking } from "./packing";
 
-/** The one button staff press to move an order on, with an optional note for the history. */
-export function NextStep({ orderId, current, action }: { orderId: string; current: DbOrderStatus; action: string }) {
+/**
+ * The one button staff press to move an order on, with an optional note for the history.
+ * `needsBoxes`: a courier order whose boxes aren't weighed yet can't be marked packed.
+ */
+export function NextStep({
+  orderId,
+  current,
+  action,
+  needsBoxes = false,
+}: {
+  orderId: string;
+  current: DbOrderStatus;
+  action: string;
+  needsBoxes?: boolean;
+}) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const packing = usePacking();
   const gate = packing?.active ? packing.gate : ({ kind: "ready" } as const);
-  const locked = gate.kind === "pick" || gate.kind === "waiting";
+  const weigh = needsBoxes && gate.kind === "ready";
+  const locked = gate.kind === "pick" || gate.kind === "waiting" || weigh;
   const why =
     gate.kind === "pick"
       ? `Tick ${gate.left} more ${gate.left === 1 ? "item" : "items"}, or mark what isn't on the shelf, to unlock.`
@@ -23,7 +37,9 @@ export function NextStep({ orderId, current, action }: { orderId: string; curren
         ? [gate.customer ? `${gate.customer} waiting for the customer's choice` : "", gate.stock ? `${gate.stock} waiting for stock` : ""]
             .filter(Boolean)
             .join(" · ") + ". The box waits."
-        : null;
+        : weigh
+          ? "Weigh and measure the box first (under Boxes): its size and weight go to the courier."
+          : null;
 
   const run = () =>
     startTransition(async () => {
@@ -76,7 +92,7 @@ export function NextStep({ orderId, current, action }: { orderId: string; curren
         {pending ? (
           "Updating…"
         ) : locked ? (
-          <LockedLabel text={gate.kind === "waiting" ? "Waiting on missing items" : "Pick every item first"} />
+          <LockedLabel text={gate.kind === "waiting" ? "Waiting on missing items" : weigh ? "Weigh the box first" : "Pick every item first"} />
         ) : gate.kind === "report" ? (
           `Report ${gate.lines === 1 ? "the missing item" : `${gate.lines} missing items`} and ask the customer`
         ) : (

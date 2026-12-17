@@ -38,7 +38,7 @@ begin
     (select jsonb_build_array(jsonb_build_object('variant_id', v.id, 'qty', 3, 'unit_price_cents', unit_cents, 'sku', v.sku,
        'product_slug', p.slug, 'option_key', null, 'name', p.name, 'option_label', null))
      from public.variants v join public.products p on p.id = v.product_id where v.id = current_setting('t.variant')::uuid),
-    9900, 30, false, current_setting('t.store')::uuid);
+    0, 30, false, current_setting('t.store')::uuid);
   reset role;
   return 'created';
 exception when others then

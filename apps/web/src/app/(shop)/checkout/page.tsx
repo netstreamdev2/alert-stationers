@@ -9,6 +9,7 @@ import { Ambient, Breadcrumbs, ButtonLink } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 import { readBag } from "@/lib/bag-store";
 import { getCatalogue } from "@/lib/catalogue";
+import { getDeliveryPricing, parcelsFor, priceDelivery } from "@/lib/delivery";
 import { getMinOrderCents } from "@/lib/min-order";
 import { paymentsAreTest } from "@/lib/payments";
 import { shopperDb } from "@/lib/shopper";
@@ -39,7 +40,7 @@ async function CheckoutContents() {
   const account = await currentAccount();
   if (!account) redirect("/sign-in?next=/checkout");
   const db = await shopperDb();
-  const [lines, catalogue, profile, walletCents, stores, minCents] = await Promise.all([
+  const [lines, catalogue, profile, walletCents, stores, minCents, pricing] = await Promise.all([
     readBag(),
     getCatalogue(),
     db.from("profiles").select("full_name, phone").eq("user_id", account.id).maybeSingle(),
@@ -47,6 +48,7 @@ async function CheckoutContents() {
     // A store list that can't load leaves delivery working; collection then says no stores are available.
     getStores().catch(() => []),
     getMinOrderCents(),
+    getDeliveryPricing(),
   ]);
   const bag = catalogue.priceBag(lines, { held: true });
   if (bag.lines.length === 0) redirect("/bag");
@@ -65,11 +67,19 @@ async function CheckoutContents() {
       </div>
     );
   }
+  // Courier delivery before the address is known; the form asks the courier about the address.
+  const delivery = priceDelivery(pricing, bag.subtotalCents, await parcelsFor(lines), null);
   // The email comes from the account; name and mobile from the last order (or account settings).
   return (
     <CheckoutForm
       lines={bag.lines}
       subtotalCents={bag.subtotalCents}
+      delivery={{
+        charge: delivery.charge,
+        freeShortCents: delivery.freeShortCents,
+        freeFromCents: delivery.freeFromCents,
+        remoteCents: delivery.remoteCents,
+      }}
       email={account.email}
       testMode={paymentsAreTest()}
       walletCents={walletCents}

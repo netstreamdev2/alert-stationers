@@ -15,7 +15,10 @@
     "./stores": "./src/stores.ts",
     "./policies": "./src/policies.ts",
     "./catalogue": "./src/catalogue/catalogue.ts",
-    "./qr": "./src/qr.ts"
+    "./qr": "./src/qr.ts",
+    "./courier": "./src/courier.ts",
+    "./delivery": "./src/delivery.ts",
+    "./delivery-schema": "./src/delivery-schema.ts"
   },
   "scripts": {
     "lint": "tsc --noEmit",

@@ -11,12 +11,13 @@ import { OrderLive } from "@/components/orders/order-live";
 import { dateTimeSA, OrderFacts, OrderLines, OrderTotals } from "@/components/orders/order-details";
 import { OrderTracker } from "@/components/orders/order-tracker";
 import { CollectPassPanel } from "@/components/orders/collect-pass";
+import { CourierTracking } from "@/components/orders/courier-tracking";
 import { ShortfallCard } from "@/components/orders/shortfall-card";
 import { Breadcrumbs, ButtonLink } from "@/components/ui";
 import { currentAccount } from "@/lib/account";
 import { cn } from "@/lib/cn";
 import { collectPassFor } from "@/lib/collect-pass";
-import { readOrder } from "@/lib/orders";
+import { readOrder, readShipment } from "@/lib/orders";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -46,7 +47,7 @@ async function OrderView({
   const order = await readOrder(id);
   if (!order) notFound();
   const confirming = returned && !order.paidAt && !order.cancelledAt && !order.failedAt;
-  const pass = await collectPassFor(order);
+  const [pass, shipment] = await Promise.all([collectPassFor(order), order.method === "courier" ? readShipment(order.dbId) : null]);
 
   return (
     <>
@@ -82,6 +83,7 @@ async function OrderView({
           ) : null}
           <OrderTracker order={order} headingAs="h1" />
           {pass ? <CollectPassPanel orderNumber={order.id} pass={pass} store={order.collectStore} /> : null}
+          {shipment ? <CourierTracking shipment={shipment} /> : null}
           {confirming ? (
             <p role="status" className="mt-6 text-[15px] font-medium text-ink-soft">
               Confirming your payment with PayFast. This page updates by itself.

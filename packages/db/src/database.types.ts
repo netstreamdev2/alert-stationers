@@ -317,6 +317,45 @@ export type Database = {
           },
         ]
       }
+      delivery_costs: {
+        Row: {
+          booked_cents: number | null
+          booked_kg: number | null
+          order_id: string
+          quote_cents: number | null
+          quote_service: string | null
+          regional: boolean | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booked_cents?: number | null
+          booked_kg?: number | null
+          order_id: string
+          quote_cents?: number | null
+          quote_service?: string | null
+          regional?: boolean | null
+          updated_at?: string
+        }
+        Update: {
+          booked_cents?: number | null
+          booked_kg?: number | null
+          order_id?: string
+          quote_cents?: number | null
+          quote_service?: string | null
+          regional?: boolean | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "delivery_costs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       handheld_people: {
         Row: {
           added_at: string
@@ -738,6 +777,48 @@ export type Database = {
           },
         ]
       }
+      order_parcels: {
+        Row: {
+          height_cm: number
+          length_cm: number
+          order_id: string
+          position: number
+          recorded_at: string
+          recorded_by: string | null
+          weight_grams: number
+          width_cm: number
+        }
+        ComputedFields: never
+        Insert: {
+          height_cm: number
+          length_cm: number
+          order_id: string
+          position: number
+          recorded_at?: string
+          recorded_by?: string | null
+          weight_grams: number
+          width_cm: number
+        }
+        Update: {
+          height_cm?: number
+          length_cm?: number
+          order_id?: string
+          position?: number
+          recorded_at?: string
+          recorded_by?: string | null
+          weight_grams?: number
+          width_cm?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_parcels_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_picks: {
         Row: {
           alternative: boolean
@@ -932,18 +1013,22 @@ export type Database = {
           contact: NonNullable<Json>
           created_at: string
           delivery_cents: number
+          delivery_heavy_cents: number
+          delivery_remote_cents: number
           fulfilment: string
           id: string
           number: string
           paid_at: string | null
           payment_expires_at: string
           payment_method: string
+          shipping_kg: number | null
           status: Database["public"]["Enums"]["order_status"]
           subtotal_cents: number
           total_cents: number
           updated_at: string
           user_id: string
           wallet_cents: number
+          weights_learned_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -953,18 +1038,22 @@ export type Database = {
           contact: NonNullable<Json>
           created_at?: string
           delivery_cents: number
+          delivery_heavy_cents?: number
+          delivery_remote_cents?: number
           fulfilment: string
           id?: string
           number?: string
           paid_at?: string | null
           payment_expires_at: string
           payment_method: string
+          shipping_kg?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_cents: number
           total_cents: number
           updated_at?: string
           user_id: string
           wallet_cents?: number
+          weights_learned_at?: string | null
         }
         Update: {
           address?: Json | null
@@ -973,18 +1062,22 @@ export type Database = {
           contact?: NonNullable<Json>
           created_at?: string
           delivery_cents?: number
+          delivery_heavy_cents?: number
+          delivery_remote_cents?: number
           fulfilment?: string
           id?: string
           number?: string
           paid_at?: string | null
           payment_expires_at?: string
           payment_method?: string
+          shipping_kg?: number | null
           status?: Database["public"]["Enums"]["order_status"]
           subtotal_cents?: number
           total_cents?: number
           updated_at?: string
           user_id?: string
           wallet_cents?: number
+          weights_learned_at?: string | null
         }
         Relationships: [
           {
@@ -1100,7 +1193,9 @@ export type Database = {
           subcategory_slug: string
           tags: string[]
           updated_at: string
+          weight_boxes: number
           weight_grams: number | null
+          weight_source: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1130,7 +1225,9 @@ export type Database = {
           subcategory_slug: string
           tags?: string[]
           updated_at?: string
+          weight_boxes?: number
           weight_grams?: number | null
+          weight_source?: string | null
         }
         Update: {
           brand?: string
@@ -1159,7 +1256,9 @@ export type Database = {
           subcategory_slug?: string
           tags?: string[]
           updated_at?: string
+          weight_boxes?: number
           weight_grams?: number | null
+          weight_source?: string | null
         }
         Relationships: [
           {
@@ -1404,11 +1503,15 @@ export type Database = {
           bag_ops_per_minute: number
           courier_from_location_id: string | null
           default_max_per_item: number
+          delivery_fee_cents: number
+          free_delivery_from_cents: number | null
+          heavy_bands: NonNullable<Json>
           id: boolean
           max_bag_lines: number
           max_bag_units_account: number
           max_bag_units_guest: number
           min_order_cents: number
+          remote_surcharge_cents: number
           updated_at: string
         }
         ComputedFields: never
@@ -1417,11 +1520,15 @@ export type Database = {
           bag_ops_per_minute?: number
           courier_from_location_id?: string | null
           default_max_per_item?: number
+          delivery_fee_cents?: number
+          free_delivery_from_cents?: number | null
+          heavy_bands?: NonNullable<Json>
           id?: boolean
           max_bag_lines?: number
           max_bag_units_account?: number
           max_bag_units_guest?: number
           min_order_cents?: number
+          remote_surcharge_cents?: number
           updated_at?: string
         }
         Update: {
@@ -1429,11 +1536,15 @@ export type Database = {
           bag_ops_per_minute?: number
           courier_from_location_id?: string | null
           default_max_per_item?: number
+          delivery_fee_cents?: number
+          free_delivery_from_cents?: number | null
+          heavy_bands?: NonNullable<Json>
           id?: boolean
           max_bag_lines?: number
           max_bag_units_account?: number
           max_bag_units_guest?: number
           min_order_cents?: number
+          remote_surcharge_cents?: number
           updated_at?: string
         }
         Relationships: [
@@ -1958,6 +2069,10 @@ export type Database = {
           version: number
         }[]
       }
+      delivery_check_quota: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_availability: {
         Args: { p_variant_ids?: string[] }
         Returns: {
@@ -2029,6 +2144,7 @@ export type Database = {
           p_channel: string
           p_collect_location?: string
           p_contact: Json
+          p_delivery?: Json
           p_delivery_cents: number
           p_fulfilment: string
           p_lines: Json
@@ -2075,6 +2191,10 @@ export type Database = {
         Args: { p_lines: Json; p_order: string }
         Returns: number
       }
+      order_set_parcels: {
+        Args: { p_order: string; p_parcels: Json }
+        Returns: number
+      }
       order_settle_shortfalls: {
         Args: { p_order?: string }
         Returns: undefined
@@ -2092,6 +2212,8 @@ export type Database = {
       shipment_begin: { Args: { p_order: string }; Returns: Json }
       shipment_booked: {
         Args: {
+          p_charged_kg?: number
+          p_cost_cents?: number
           p_parcels: Json
           p_provider: string
           p_provider_ref: string

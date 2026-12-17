@@ -8,12 +8,13 @@ import { Button, ErrorState, Label, LoadingState, ScreenHeader } from "@/compone
 import { CheckIcon } from "@/components/icons";
 import { OrderItems } from "@/components/order-items";
 import { CollectPassCard } from "@/components/collect-pass-card";
+import { CourierTracking } from "@/components/courier-tracking";
 import { Press } from "@/components/press";
 import { ShortfallCard } from "@/components/shortfall-card";
 import { Text } from "@/components/text";
 import { API_ORIGIN } from "@/lib/api";
 import { canCollect, shareOrderPdf } from "@/lib/collect-pass";
-import { useOrder } from "@/lib/orders";
+import { useOrder, useShipment } from "@/lib/orders";
 import { openPayment, paymentFinished, usePaymentStage } from "@/lib/payment";
 import { db } from "@/lib/supabase";
 import { useNow } from "@/lib/use-now";
@@ -28,6 +29,7 @@ export default function OrderScreen() {
   const tick = useNow(5_000);
   const stage = usePaymentStage(number, tick);
   const order = useOrder(number, { confirming: stage !== null });
+  const shipment = useShipment(order.data?.method === "courier" ? order.data.dbId : undefined);
   const now = tick;
   useEffect(() => {
     if (paying !== "done") return;
@@ -123,6 +125,7 @@ export default function OrderScreen() {
         ) : null}
 
         {canCollect(o) ? <CollectPassCard order={o} store={o.collectStore} /> : null}
+        {shipment.data ? <CourierTracking shipment={shipment.data} /> : null}
 
         {o.paidAt ? (
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>

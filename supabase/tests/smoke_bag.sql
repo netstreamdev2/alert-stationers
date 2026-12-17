@@ -13,7 +13,7 @@ values
 select set_config('t.variant', (
   select l.variant_id::text from public.stock_levels l
   join public.variants v on v.id = l.variant_id join public.products p on p.id = v.product_id
-  where l.on_hand between 3 and 8 and p.online_buffer = 0 order by v.sku limit 1), true);
+  where l.on_hand between 3 and 8 and p.online_buffer = 0 and p.status = 'active' and v.active order by v.sku limit 1), true);
 select set_config('t.on_hand', (
   select on_hand::text from public.stock_levels where variant_id = current_setting('t.variant')::uuid), true);
 

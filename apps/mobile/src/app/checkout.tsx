@@ -1,3 +1,4 @@
+import { deliveryAmountText, freeDeliveryText, reachText, remoteNoteText } from "@alert/core/delivery";
 import { formatRand } from "@alert/core/money";
 import { addressLine, openState, readyText } from "@alert/core/stores";
 import {
@@ -6,7 +7,6 @@ import {
   MIN_CARD_PAYMENT_CENTS,
   PAYMENT_OPTIONS,
   SA_PROVINCES,
-  deliveryFeeCents,
   toLocalPhone,
   walletToApply,
   type FulfilmentMethod,
@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Label, LoadingState, ScreenHeader } from "@/components/chrome";
 import { FormScroll } from "@/components/form-scroll";
 import { Field } from "@/components/field";
+import { DeliveryRows } from "@/components/delivery-rows";
 import { ChevronRightIcon, MapPinIcon } from "@/components/icons";
 import { OrderMinimumNote } from "@/components/order-minimum";
 import { Press } from "@/components/press";
@@ -28,6 +29,7 @@ import { useAccount } from "@/lib/account";
 import { API_ORIGIN } from "@/lib/api";
 import { useBag, usePricedBag } from "@/lib/bag";
 import { useCatalogue } from "@/lib/catalogue";
+import { addressKey, addressReady, bagKey, DeliveryRefused, fetchDelivery, useDeliveryCheck, useDeliveryEstimate, useSettled } from "@/lib/delivery";
 import { useOrderMinimum } from "@/lib/min-order";
 import { openPayment } from "@/lib/payment";
 import { useProfile } from "@/lib/profile";
@@ -226,6 +228,17 @@ export default function Checkout() {
   const [useWalletOn, setUseWallet] = useState(false);
   const minimum = useOrderMinimum(priced?.subtotalCents);
 
+  // Delivery is the server's answer: the bag's estimate, then the courier's for the address once it's
+  // complete and the shopper pauses typing. An answer for an address since changed doesn't count.
+  const bagNow = bagKey(bag.data?.lines);
+  const estimate = useDeliveryEstimate(bagNow);
+  const typed = { street, suburb, city, province, postalCode };
+  const typedKey = method === "courier" && addressReady(typed) ? JSON.stringify(typed) : null;
+  const settledKey = useSettled(typedKey, 700);
+  const settledAddress = settledKey !== null && settledKey === typedKey ? (JSON.parse(settledKey) as typeof typed) : null;
+  const check = useDeliveryCheck(settledAddress, account ? bagNow : null);
+  const fresh = settledAddress && check.data?.check ? check.data : null;
+
   useEffect(() => {
     if (ready && !account) router.replace("/sign-in?next=/checkout");
   }, [ready, account]);
@@ -252,8 +265,16 @@ export default function Checkout() {
   const phone = typedPhone ?? toLocalPhone(profile.data?.phone);
 
   const subtotal = priced?.subtotalCents ?? 0;
-  const delivery = deliveryFeeCents(method, subtotal);
-  const total = subtotal + delivery;
+  const courierCharge = fresh?.charge ?? estimate.data?.charge ?? null;
+  // Unknown until the server answers; checkout waits for it.
+  const delivery = method === "courier" ? (courierCharge?.totalCents ?? null) : 0;
+  const total = subtotal + (delivery ?? 0);
+  const checking = typedKey !== null && (typedKey !== settledKey || check.isFetching);
+  const checkProblem = typedKey !== null && check.error instanceof DeliveryRefused ? check.error.message : null;
+  const reachNote = fresh?.check ? reachText(fresh.check.reach, fresh.charge.remoteCents) : null;
+  const freeNudge =
+    estimate.data && courierCharge ? freeDeliveryText(estimate.data.freeShortCents, estimate.data.freeFromCents, courierCharge) : null;
+  const remoteNote = !fresh && estimate.data ? remoteNoteText(estimate.data.remoteCents) : null;
   // A preview: the server reads the balance again and decides when it places the order.
   const walletCents = wallet.data?.balanceCents ?? 0;
   const walletOffer = walletToApply(total, walletCents);
@@ -266,6 +287,10 @@ export default function Checkout() {
       setError(null);
       return;
     }
+    if (method === "courier" && delivery === null) {
+      setError("Still working out delivery. Try again in a moment.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setFields({});
@@ -273,12 +298,26 @@ export default function Checkout() {
       const { data } = await db.auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Sign in again to check out.");
+      let sealed = fresh?.check?.token;
+      if (method === "courier" && !sealed && addressReady(typed)) {
+        // Ask first, so any surcharge is on screen before the shopper is asked to pay it.
+        const answer = await queryClient.fetchQuery({
+          queryKey: ["delivery-check", bagNow, addressKey(typed)],
+          queryFn: ({ signal }) => fetchDelivery(typed, signal),
+          staleTime: 10 * 60_000,
+        });
+        if (answer.charge.totalCents !== delivery) {
+          setError(`Delivery to this address is ${formatRand(answer.charge.totalCents)}. Check your total, then continue.`);
+          return;
+        }
+        sealed = answer.check?.token;
+      }
       const details = {
         method,
         payment,
         contact: { name, phone },
         useWallet: fromWallet > 0,
-        ...(method === "courier" ? { address: { street, suburb, city, province, postalCode } } : {}),
+        ...(method === "courier" ? { address: typed, expectedDeliveryCents: delivery, ...(sealed ? { deliveryCheck: sealed } : {}) } : {}),
         ...(method === "collect" && store ? { storeId: store.id } : {}),
       };
       const response = await fetch(`${API_ORIGIN}/api/v1/checkout`, {
@@ -292,8 +331,14 @@ export default function Checkout() {
         payUrl?: string;
         error?: string;
         fields?: Record<string, string>;
+        delivery?: unknown;
       };
       if (!response.ok || !body.number || (!body.paid && !body.payUrl)) {
+        // Delivery changed since it was shown (prices or the bag): fetch the new figure to show.
+        if (body.delivery) {
+          void queryClient.invalidateQueries({ queryKey: ["delivery"] });
+          void queryClient.invalidateQueries({ queryKey: ["delivery-check"] });
+        }
         setFields(body.fields ?? {});
         setError(body.error ?? "We couldn't place your order. Nothing was charged.");
         return;
@@ -328,11 +373,16 @@ export default function Checkout() {
             <Choice
               key={m}
               label={DELIVERY_OPTIONS[m].label}
-              detail={`${DELIVERY_OPTIONS[m].detail} · ${deliveryFeeCents(m, subtotal) === 0 ? "Free" : formatRand(deliveryFeeCents(m, subtotal))}`}
+              detail={`${DELIVERY_OPTIONS[m].detail} · ${m === "collect" ? "Free" : courierCharge ? deliveryAmountText(courierCharge.totalCents) : "…"}`}
               selected={method === m}
               onPress={() => setMethod(m)}
             />
           ))}
+          {method === "courier" && freeNudge ? (
+            <Text size="small" weight="semibold" color="pink">
+              {`${freeNudge.title}.`}
+            </Text>
+          ) : null}
         </View>
 
         {method === "collect" ? <CollectFrom store={store} error={fields.storeId} /> : null}
@@ -412,6 +462,16 @@ export default function Checkout() {
               autoComplete="postal-code"
               error={fields["address.postalCode"]}
             />
+            {checking || checkProblem || reachNote ? (
+              <Text
+                size="small"
+                weight={checkProblem ? "semibold" : "regular"}
+                color={checkProblem ? "error" : checking ? "muted" : "inkSoft"}
+                accessibilityLiveRegion="polite"
+              >
+                {checking ? "Checking delivery to this address…" : (checkProblem ?? reachNote)}
+              </Text>
+            ) : null}
           </View>
         ) : null}
 
@@ -438,14 +498,23 @@ export default function Checkout() {
               {formatRand(subtotal)}
             </Text>
           </View>
-          <View style={styles.row}>
-            <Text size="body" color="inkSoft">
-              {method === "collect" ? "Collection" : "Delivery"}
+          {method === "courier" && courierCharge ? (
+            <DeliveryRows charge={courierCharge} />
+          ) : (
+            <View style={styles.row}>
+              <Text size="body" color="inkSoft">
+                {method === "collect" ? "Collection" : "Delivery"}
+              </Text>
+              <Text size="body" weight="semibold" numeric>
+                {method === "collect" ? "Free" : "…"}
+              </Text>
+            </View>
+          )}
+          {method === "courier" && remoteNote ? (
+            <Text size="caption" color="muted">
+              {remoteNote}
             </Text>
-            <Text size="body" weight="semibold" numeric>
-              {delivery === 0 ? "Free" : formatRand(delivery)}
-            </Text>
-          </View>
+          ) : null}
           {fromWallet > 0 ? (
             <View style={styles.row}>
               <Text size="body" weight="semibold" color="success">

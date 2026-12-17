@@ -1,9 +1,11 @@
 import { DELIVERY_OPTIONS, PAYMENT_OPTIONS, formatRand, vatIncludedCents, type Catalogue, type Order } from "@alert/core";
+import { orderDeliveryParts } from "@alert/core/delivery";
 import { addressLine, type Store } from "@alert/core/stores";
 import { lineOutcome, orderMoney, type LineOutcome, type Shortfall } from "@alert/core/orders";
 import Image from "next/image";
 import Link from "next/link";
 import { getCatalogue } from "@/lib/catalogue";
+import { DeliveryRows } from "@/components/delivery/delivery-rows";
 import { categoryTile } from "@/components/product/tile";
 import { Tag } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -142,11 +144,24 @@ export function OrderTotals({ order, shortfalls = [] }: { order: Order; shortfal
         <dt className="text-ink-soft">Subtotal</dt>
         <dd className="tabular-nums">{formatRand(order.subtotalCents)}</dd>
       </div>
-      <div className="flex justify-between">
-        <dt className="text-ink-soft">{order.method === "courier" ? "Delivery" : "Collection"}</dt>
-        <dd className="tabular-nums">{order.deliveryCents === 0 ? "Free" : formatRand(order.deliveryCents)}</dd>
-      </div>
-      <div className="flex justify-between border-t border-ink/10 pt-3 text-[16px] font-bold">
+      {order.method === "courier" ? (
+        <DeliveryRows
+          charge={{
+            ...orderDeliveryParts({
+              deliveryCents: order.deliveryCents,
+              heavyCents: order.deliveryHeavyCents ?? 0,
+              remoteCents: order.deliveryRemoteCents ?? 0,
+            }),
+            heavyOverKg: null,
+          }}
+        />
+      ) : (
+        <div className="flex justify-between">
+          <dt className="text-ink-soft">Collection</dt>
+          <dd>Free</dd>
+        </div>
+      )}
+      <div className="mt-4 flex justify-between border-t border-ink/10 pt-3 text-[16px] font-bold">
         <dt>{changed ? "You paid" : "Total"}</dt>
         <dd className="tabular-nums">{formatRand(order.totalCents)}</dd>
       </div>

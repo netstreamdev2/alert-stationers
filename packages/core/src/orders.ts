@@ -2,8 +2,9 @@
  * Order rules shared by the website, the app and the admin. Pure functions with no
  * catalogue and no Zod, so client components can import them (@alert/core/orders).
  *
- * DEMO VALUES: delivery fees, the free-delivery threshold and the tracking speed are
- * placeholders for the proof of concept, not the client's real policy.
+ * DEMO VALUES: the delivery fees here, the free-delivery threshold and the tracking speed belong to
+ * the proof-of-concept prototype (the /app preview and demo orders). Real orders are charged by the
+ * owner's settings through @alert/core/delivery.
  */
 
 export type FulfilmentMethod = "courier" | "collect";
@@ -42,6 +43,7 @@ export const SA_PROVINCES = [
 ] as const;
 export type Province = (typeof SA_PROVINCES)[number];
 
+/** The prototype's delivery fee (the /app preview and demo orders only; real orders: @alert/core/delivery). */
 export function deliveryFeeCents(method: FulfilmentMethod, subtotalCents: number): number {
   const option = DELIVERY_OPTIONS[method];
   if (option.freeFromCents !== undefined && subtotalCents >= option.freeFromCents) return 0;
@@ -105,6 +107,9 @@ export interface Order {
   lines: OrderLine[];
   subtotalCents: number;
   deliveryCents: number;
+  /** Real courier orders: the parts of deliveryCents that are surcharges (@alert/core/delivery). */
+  deliveryHeavyCents?: number;
+  deliveryRemoteCents?: number;
   totalCents: number;
   /** Paid from the wallet at checkout (the rest is paid through the payment provider). */
   walletCents?: number;
