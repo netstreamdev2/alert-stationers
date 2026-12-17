@@ -15,6 +15,7 @@ import {
   recordedGrams,
   recordedShippingKg,
   suggestedBoxes,
+  courierTrackingUrl,
 } from "../src/courier";
 
 const pencils = { qty: 2, name: "Colour Pencils, 24", weightGrams: 250, dimensionsMm: { l: 180, w: 130, h: 25 } };
@@ -52,6 +53,18 @@ describe("buildParcels", () => {
   });
   it("has nothing to send for nothing", () => {
     expect(buildParcels([])).toEqual([]);
+  });
+});
+
+describe("courierTrackingUrl", () => {
+  it("opens The Courier Guy's own tracking page for the parcel", () => {
+    expect(courierTrackingUrl("WZQKFV")).toBe("https://portal.thecourierguy.co.za/track?ref=WZQKFV");
+    expect(courierTrackingUrl(" wzqkfv ")).toBe("https://portal.thecourierguy.co.za/track?ref=WZQKFV");
+  });
+  it("gives no link for anything that isn't a tracking number they issue", () => {
+    for (const ref of [null, undefined, "", "ABC", "MOCK-D1", "WZQ KFV", "A&b=1", "X".repeat(21), "<script>"]) {
+      expect(courierTrackingUrl(ref), String(ref)).toBeNull();
+    }
   });
 });
 

@@ -30,6 +30,20 @@ export const SHIPMENT_LABELS: Record<ShipmentStatus, string> = {
 /** The courier's name, shown with the tracking number. */
 export const COURIER_NAME = "The Courier Guy";
 
+/** The Courier Guy's public tracking page: no account needed (checked 2026-12-17). */
+export const COURIER_TRACKING_PAGE = "https://portal.thecourierguy.co.za/track";
+
+/**
+ * The courier's own tracking page for one parcel, the way their Track form opens it (?ref=), or
+ * null when it isn't a tracking number they issue: only letters and digits, so nothing else can
+ * ride along in the link.
+ */
+export function courierTrackingUrl(ref: string | null | undefined): string | null {
+  const value = ref?.trim().toUpperCase() ?? "";
+  if (!/^[A-Z0-9]{4,20}$/.test(value)) return null;
+  return `${COURIER_TRACKING_PAGE}?ref=${encodeURIComponent(value)}`;
+}
+
 /** One line of a packed order, as the parcel rule needs it. */
 export interface ParcelLine {
   qty: number;
