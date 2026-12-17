@@ -85,6 +85,36 @@ select public.shipment_booked(current_setting('t.s')::uuid, 'mock', 'MOCK-1', 'T
 select public.shipment_track(current_setting('t.s')::uuid, 'collected',
   '[{"at":"2026-12-16T10:00:00Z","status":"collected","description":"Collected from the store"}]');
 reset role;
+-- The courier's delivery window, hubs and problems.
+set local role service_role;
+select public.shipment_track(current_setting('t.s')::uuid, 'failed', '[]',
+  '{"etaFrom":"2026-12-22T06:00:00Z","etaTo":"2026-12-23T15:00:00Z","fromHub":"DBN","toHub":"JNB"}');
+reset role;
+insert into results (what, ok, got) select 'the delivery window and hubs are kept, and a problem flagged',
+  eta_from = '2026-12-22T06:00:00Z' and eta_to = '2026-12-23T15:00:00Z' and from_hub = 'DBN' and to_hub = 'JNB' and problem is not null and status = 'collected',
+  concat_ws(' ', eta_from, eta_to, from_hub, to_hub, problem) from public.shipments where id = current_setting('t.s')::uuid;
+set local role service_role;
+select public.shipment_track(current_setting('t.s')::uuid, 'collected', '[]', '{"etaFrom":"2026-12-25T06:00:00Z","etaTo":"2026-12-24T15:00:00Z"}');
+reset role;
+insert into results (what, ok, got) select 'a back-to-front window is ignored, and the problem clears once it moves',
+  eta_from = '2026-12-22T06:00:00Z' and eta_to = '2026-12-23T15:00:00Z' and from_hub = 'DBN' and problem is null,
+  concat_ws(' ', eta_from, eta_to, from_hub, problem) from public.shipments where id = current_setting('t.s')::uuid;
+
+-- Many watching, one asking.
+set local role service_role;
+insert into results (what, ok, got) select 'the first to look asks the courier', r, r::text from public.shipment_claim_ask(current_setting('t.s')::uuid, 120) r;
+insert into results (what, ok, got) select 'the next one reads our copy', not r, r::text from public.shipment_claim_ask(current_setting('t.s')::uuid, 120) r;
+reset role;
+update private.shipment_asks set asked_at = now() - interval '121 seconds' where shipment_id = current_setting('t.s')::uuid;
+set local role service_role;
+insert into results (what, ok, got) select 'and two minutes later it may be asked again', r, r::text from public.shipment_claim_ask(current_setting('t.s')::uuid, 120) r;
+reset role;
+set local role authenticated;
+select pg_temp.be(1, 'aal1');
+select pg_temp.want('a shopper can''t claim an ask', format('select public.shipment_claim_ask(%L, 120)', current_setting('t.s')), '42501%');
+select pg_temp.want('nor write tracking', format('select public.shipment_track(%L, ''delivered'', ''[]'')', current_setting('t.s')), '42501%');
+reset role;
+
 insert into results (what, ok, got) select 'collected: the order is with the courier', status = 'shipped', status::text from public.orders where id = current_setting('t.o')::uuid;
 
 set local role service_role;

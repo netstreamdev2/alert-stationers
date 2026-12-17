@@ -17,6 +17,8 @@
     "./catalogue": "./src/catalogue/catalogue.ts",
     "./qr": "./src/qr.ts",
     "./courier": "./src/courier.ts",
+    "./tracking": "./src/tracking.ts",
+    "./address-schema": "./src/address-schema.ts",
     "./delivery": "./src/delivery.ts",
     "./delivery-schema": "./src/delivery-schema.ts"
   },

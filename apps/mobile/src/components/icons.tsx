@@ -202,3 +202,18 @@ export const StoreIcon = (p: IconProps) => (
     <Path d="M5 11.5V20h14v-8.5M10 20v-4.5h4V20" />
   </Icon>
 );
+
+// Tracking (interim; Astra's names: refresh, arrow-up-right). Refresh is the logo's two curved arrows.
+export const RefreshIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4.5 11.2A7.6 7.6 0 0 1 18 7.2" />
+    <Path d="M18.6 3.4v4.2h-4.2" />
+    <Path d="M19.5 12.8A7.6 7.6 0 0 1 6 16.8" />
+    <Path d="M5.4 20.6v-4.2h4.2" />
+  </Icon>
+);
+export const ArrowUpRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M7 17 17 7M8.5 7H17v8.5" />
+  </Icon>
+);

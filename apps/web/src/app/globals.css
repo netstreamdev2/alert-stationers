@@ -619,3 +619,39 @@
     );
   }
 }
+
+/* ---------------------- Parcel tracking ---------------------- */
+/* The pencil's hand while it draws the parcel's line, and the tick when it gets there. */
+@keyframes pencil-writing {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes tick-drawn {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.pencil-writing,
+.pencil-rests {
+  transform-origin: 0 0;
+}
+.pencil-rests {
+  transform: translate(-30px, 60px) rotate(26deg);
+  transition: transform 0.5s var(--e-snap);
+}
+.tick-drawn {
+  stroke-dasharray: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pencil-writing {
+    animation: pencil-writing 0.28s ease-in-out infinite;
+  }
+  .tick-drawn {
+    animation: tick-drawn 0.45s var(--e-glide) backwards;
+  }
+}

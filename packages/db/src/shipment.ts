@@ -58,7 +58,7 @@ export const shipmentBeginSchema = z.object({
 export type ShipmentBegin = z.infer<typeof shipmentBeginSchema>;
 
 export const SHIPMENT_SELECT =
-  "id, status, provider, tracking_ref, service, problem, created_at, checked_at, shipment_events(at, status, description, location)";
+  "id, status, provider, tracking_ref, service, problem, parcels, eta_from, eta_to, from_hub, to_hub, created_at, checked_at, shipment_events(at, status, description, location)";
 
 export const shipmentSchema = z.object({
   id: z.string().uuid(),
@@ -67,6 +67,12 @@ export const shipmentSchema = z.object({
   tracking_ref: z.string().nullable(),
   service: z.string().nullable(),
   problem: z.string().nullable(),
+  /** Only how many boxes it is: their sizes and weights are for staff. */
+  parcels: z.array(z.unknown()).transform((boxes) => boxes.length),
+  eta_from: z.string().nullable(),
+  eta_to: z.string().nullable(),
+  from_hub: z.string().nullable(),
+  to_hub: z.string().nullable(),
   created_at: z.string(),
   checked_at: z.string().nullable(),
   shipment_events: z.array(

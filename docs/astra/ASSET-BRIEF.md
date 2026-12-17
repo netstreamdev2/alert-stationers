@@ -321,6 +321,7 @@ Store staff share a handheld scanner to pick orders. Each person chooses a chara
 - Friendly and a bit cheeky, never babyish. Adults use this at work all day.
 - The six must be easy to tell apart by outline alone, not only by colour.
 - Same family as the mascot in §7.3. Supply a `-dark` version where an outline would disappear on a dark background.
+- **The parcel pencil** (tracking page, web and app): `track-pencil`, `staff-pencil` held as if drawing, leaning 30° to the right with its point exactly at the artwork's origin, because the point follows a line across the screen. Two faces: `track-pencil` (smiling) and `track-pencil-worried` (the parcel is late or held up). Flat outline, two to three fills, and it must stay clear at 50 px tall on pale blue (`#E3ECF4`) and dark navy (`#1D2630`).
 
 ---
 

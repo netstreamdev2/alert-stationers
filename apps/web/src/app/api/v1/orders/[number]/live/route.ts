@@ -48,6 +48,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ numb
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter: `id=eq.${order.id}` }, () =>
           write("data: changed\n\n"),
         )
+        // The courier's updates (a driver assigned, at the hub) don't always change the order itself.
+        .on("postgres_changes", { event: "*", schema: "public", table: "shipments", filter: `order_id=eq.${order.id}` }, () =>
+          write("data: changed\n\n"),
+        )
         .subscribe((status) => {
           if (status === "SUBSCRIBED") write("data: ready\n\n");
         });

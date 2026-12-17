@@ -50,7 +50,10 @@ export const mockCourier: CourierProvider = {
       description: s.description,
       location: s.location,
     }));
-    return { status: events.at(-1)?.status ?? "booked", events };
+    // Pretend it takes two days.
+    const day = 24 * 60 * 60 * 1000;
+    const details = { etaFrom: new Date(bookedAt + day).toISOString(), etaTo: new Date(bookedAt + 2 * day).toISOString(), fromHub: "DBN", toHub: "JNB" };
+    return { status: events.at(-1)?.status ?? "booked", events, details };
   },
   async label(shipment, details) {
     return testWaybillPdf({ ...details, trackingRef: shipment.trackingRef });

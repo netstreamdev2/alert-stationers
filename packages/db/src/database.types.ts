@@ -1435,6 +1435,9 @@ export type Database = {
           booked_by: string | null
           checked_at: string | null
           created_at: string
+          eta_from: string | null
+          eta_to: string | null
+          from_hub: string | null
           from_location_id: string
           id: string
           order_id: string
@@ -1444,6 +1447,7 @@ export type Database = {
           provider_ref: string | null
           service: string | null
           status: Database["public"]["Enums"]["shipment_status"]
+          to_hub: string | null
           tracking_ref: string | null
           updated_at: string
         }
@@ -1452,6 +1456,9 @@ export type Database = {
           booked_by?: string | null
           checked_at?: string | null
           created_at?: string
+          eta_from?: string | null
+          eta_to?: string | null
+          from_hub?: string | null
           from_location_id: string
           id?: string
           order_id: string
@@ -1461,6 +1468,7 @@ export type Database = {
           provider_ref?: string | null
           service?: string | null
           status?: Database["public"]["Enums"]["shipment_status"]
+          to_hub?: string | null
           tracking_ref?: string | null
           updated_at?: string
         }
@@ -1468,6 +1476,9 @@ export type Database = {
           booked_by?: string | null
           checked_at?: string | null
           created_at?: string
+          eta_from?: string | null
+          eta_to?: string | null
+          from_hub?: string | null
           from_location_id?: string
           id?: string
           order_id?: string
@@ -1477,6 +1488,7 @@ export type Database = {
           provider_ref?: string | null
           service?: string | null
           status?: Database["public"]["Enums"]["shipment_status"]
+          to_hub?: string | null
           tracking_ref?: string | null
           updated_at?: string
         }
@@ -2223,12 +2235,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      shipment_claim_ask: {
+        Args: { p_seconds: number; p_shipment: string }
+        Returns: boolean
+      }
       shipment_failed: {
         Args: { p_problem: string; p_shipment: string }
         Returns: undefined
       }
       shipment_track: {
         Args: {
+          p_details?: Json
           p_events: Json
           p_shipment: string
           p_status: Database["public"]["Enums"]["shipment_status"]

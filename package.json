@@ -18,7 +18,8 @@
     "db:seed": "node scripts/make-db-seed.mts && npx supabase db query --remote -f supabase/seed.sql",
     "db:types": "pnpm --filter @alert/db gen:types",
     "test:db": "pnpm --filter @alert/db test:db",
-    "payfast:tunnel": "node scripts/payfast-tunnel.mjs"
+    "payfast:tunnel": "node scripts/payfast-tunnel.mjs",
+    "courier:pretend": "node scripts/courier-pretend.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

@@ -2,6 +2,7 @@
  * The signed-in shopper's orders, read straight from the database as them: Row Level Security only
  * ever returns their own. Order pages update live when a payment lands or staff move an order on.
  */
+import { addressSchema } from "@alert/core/address-schema";
 import { currentShipment, SHIPMENT_SELECT } from "@alert/db/shipment";
 import {
   readShortfalls,
@@ -67,6 +68,7 @@ function toOrder(row: Row): AppOrder {
       .sort()
       .at(-1);
   const contact = (row.contact ?? {}) as { name?: string; phone?: string; email?: string };
+  const address = addressSchema.safeParse(row.address);
   const failedAt = !row.paid_at ? last("payment_failed") : undefined;
   const closedAt = row.status === "expired" || row.status === "cancelled" ? (last("expired") ?? last("cancelled")) : undefined;
   return {
@@ -79,6 +81,7 @@ function toOrder(row: Row): AppOrder {
     method: row.fulfilment === "collect" ? "collect" : "courier",
     payment: row.payment_method === "eft" ? "eft" : "card",
     contact: { name: contact.name ?? "", phone: contact.phone ?? "", ...(contact.email ? { email: contact.email } : {}) },
+    ...(address.success ? { address: address.data } : {}),
     lines: [...row.order_lines]
       .sort((a, b) => a.position - b.position)
       .map((l) => ({

@@ -45,7 +45,7 @@ export async function SiteFooter() {
         <div className="flex items-center gap-5">
           <PencilMascot name="footer-mascot" className="-my-4 h-36 w-auto shrink-0 sm:h-44" />
           <div className="min-w-0">
-            <Link href="/" aria-label="Alert Stationers, home" className="type-display block whitespace-nowrap text-[length:clamp(1.75rem,3.2vw,2.5rem)] font-extrabold italic leading-none tracking-tight">
+            <Link href="/" aria-label="Alert Stationers, home" className="type-display block whitespace-nowrap text-[length:clamp(1.125rem,6.6vw,1.75rem)] sm:text-[length:clamp(1.75rem,3.2vw,2.5rem)] font-extrabold italic leading-none tracking-tight">
               <span className="text-pink">Alert</span> <span className="text-ink">Stationers</span>
             </Link>
             <p className="mt-3 max-w-[36ch] text-[15px] leading-snug text-ink-soft">

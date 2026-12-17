@@ -63,6 +63,8 @@ export interface TrackingEvent {
 export interface Tracking {
   status: ShipmentStatus;
   events: TrackingEvent[];
+  /** When it should arrive, and the hubs it travels between, as far as the courier says. */
+  details: { etaFrom?: string; etaTo?: string; fromHub?: string; toHub?: string };
 }
 
 export interface CourierProvider {

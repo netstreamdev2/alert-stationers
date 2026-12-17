@@ -204,3 +204,15 @@ export function SchoolListIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** The logo's two curved arrows, for refresh and sync. */
+export function RefreshIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 11.2A7.6 7.6 0 0 1 18 7.2" />
+      <path d="M18.6 3.4v4.2h-4.2" />
+      <path d="M19.5 12.8A7.6 7.6 0 0 1 6 16.8" />
+      <path d="M5.4 20.6v-4.2h4.2" />
+    </Icon>
+  );
+}

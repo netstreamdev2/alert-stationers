@@ -83,7 +83,7 @@ async function OrderView({
           ) : null}
           <OrderTracker order={order} headingAs="h1" />
           {pass ? <CollectPassPanel orderNumber={order.id} pass={pass} store={order.collectStore} /> : null}
-          {shipment ? <CourierTracking shipment={shipment} /> : null}
+          {shipment ? <CourierTracking shipment={shipment} orderNumber={order.id} nowMs={order.readAtMs} /> : null}
           {confirming ? (
             <p role="status" className="mt-6 text-[15px] font-medium text-ink-soft">
               Confirming your payment with PayFast. This page updates by itself.

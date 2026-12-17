@@ -116,6 +116,7 @@ export async function refreshShipment(s: LiveShipment): Promise<{ ok: true; stat
       p_shipment: s.id,
       p_status: tracking.status,
       p_events: tracking.events as unknown as Database["public"]["Functions"]["shipment_track"]["Args"]["p_events"],
+      p_details: tracking.details,
     });
     if (error) return { ok: false, error: "Couldn't save the courier's update." };
     return { ok: true, status: (data as { status: ShipmentStatus }).status };
@@ -126,6 +127,29 @@ export async function refreshShipment(s: LiveShipment): Promise<{ ok: true; stat
 
 const LIVE = ["booked", "collected", "in_transit", "out_for_delivery"] as const;
 const SHIPMENT_COLUMNS = "id, provider, provider_ref, tracking_ref";
+
+/**
+ * Is it our turn to ask the courier about this parcel? One caller per `seconds` gets a yes, so a
+ * page full of watchers (or a burst of webhooks) makes one call.
+ */
+async function claimAsk(shipmentId: string, seconds: number): Promise<boolean> {
+  const { data, error } = await serviceDb().rpc("shipment_claim_ask", { p_shipment: shipmentId, p_seconds: seconds });
+  return !error && data === true;
+}
+
+/** A shopper watching their parcel asks at most this often, between them all. */
+const WATCH_SECONDS = 120;
+
+/**
+ * A shopper is looking at this order's parcel: ask the courier for them, if nobody has lately.
+ * `orderDbId` must already be checked as theirs. What's new reaches the page through Realtime.
+ */
+export async function askForWatcher(orderDbId: string): Promise<"asked" | "recent" | "nothing" | "failed"> {
+  const { data } = await serviceDb().from("shipments").select(SHIPMENT_COLUMNS).eq("order_id", orderDbId).in("status", [...LIVE]).maybeSingle();
+  if (!data) return "nothing";
+  if (!(await claimAsk(data.id, WATCH_SECONDS))) return "recent";
+  return (await refreshShipment(data)).ok ? "asked" : "failed";
+}
 
 /** The scheduled check: every live shipment not checked in the last 15 minutes, oldest first. */
 export async function refreshDueShipments(limit = 25): Promise<{ checked: number; failed: number }> {
@@ -145,15 +169,8 @@ export async function refreshDueShipments(limit = 25): Promise<{ checked: number
 
 /** A courier's webhook names a tracking number: re-read that shipment, at most once a minute. */
 export async function nudgeShipment(trackingRef: string): Promise<void> {
-  const since = new Date(Date.now() - 60 * 1000).toISOString();
-  const { data } = await serviceDb()
-    .from("shipments")
-    .select(SHIPMENT_COLUMNS)
-    .eq("tracking_ref", trackingRef)
-    .in("status", [...LIVE])
-    .or(`checked_at.is.null,checked_at.lt.${since}`)
-    .maybeSingle();
-  if (data) await refreshShipment(data);
+  const { data } = await serviceDb().from("shipments").select(SHIPMENT_COLUMNS).eq("tracking_ref", trackingRef).in("status", [...LIVE]).maybeSingle();
+  if (data && (await claimAsk(data.id, 60))) await refreshShipment(data);
 }
 
 /** The waybill for a booked shipment, as the staff member asking can see it (RLS decides). */

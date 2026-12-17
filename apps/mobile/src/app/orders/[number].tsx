@@ -125,7 +125,7 @@ export default function OrderScreen() {
         ) : null}
 
         {canCollect(o) ? <CollectPassCard order={o} store={o.collectStore} /> : null}
-        {shipment.data ? <CourierTracking shipment={shipment.data} /> : null}
+        {shipment.data ? <CourierTracking shipment={shipment.data} number={o.id} now={now || Date.parse(o.placedAt)} /> : null}
 
         {o.paidAt ? (
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.line }]}>

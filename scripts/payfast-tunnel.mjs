@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 /**
- * Lets PayFast's sandbox reach the dev store's notify URL, and nothing else on this machine.
+ * Lets PayFast's sandbox and the dev database's courier check reach the dev store, and nothing else
+ * on this machine.
  *
  *   pnpm payfast:tunnel        (with `pnpm --filter @alert/web dev` running on port 3000)
  *
- * 1. A tiny proxy on 127.0.0.1:3100 forwards ONLY `POST /api/v1/payments/payfast/notify` to the
- *    store on :3000. Every other path answers 404, so the internet never sees the dev server's
- *    pages, source maps or dev endpoints.
+ * 1. A tiny proxy on 127.0.0.1:3100 forwards ONLY `POST /api/v1/payments/payfast/notify` and
+ *    `GET /api/v1/courier/poll` (which needs CRON_SECRET) to the store on :3000. Every other path
+ *    answers 404, so the internet never sees the dev server's pages, source maps or dev endpoints.
  * 2. A Cloudflare quick tunnel (cloudflared, no account) gives that proxy a public https address.
  * 3. That address is written to apps/web/.env.local as PAYFAST_NOTIFY_URL (Next reloads env files
  *    on change), with TRUST_TUNNEL_IP_HEADER=1 so the store reads PayFast's address from the
  *    tunnel's cf-connecting-ip header.
+ *
+ * 4. With SUPABASE_DB_URL in packages/db/.env.local and CRON_SECRET in apps/web/.env.local, the
+ *    database's 15-minute tracking check (private.courier_poll) is pointed at the new address too.
  *
  * Quick tunnels can lose their address without cloudflared exiting (after the machine sleeps, say),
  * and a payment made then is never confirmed. So this checks the public address every 20 seconds
@@ -21,12 +25,15 @@
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const NOTIFY_PATH = "/api/v1/payments/payfast/notify";
+const POLL_PATH = "/api/v1/courier/poll";
 const PROXY_PORT = 3100;
 const STORE = { host: "127.0.0.1", port: 3000 };
 const ENV_FILE = fileURLToPath(new URL("../apps/web/.env.local", import.meta.url));
+const DB_ENV_FILE = fileURLToPath(new URL("../packages/db/.env.local", import.meta.url));
 
 /** Only this proxy sends this header, so the check knows it reached us and not a Cloudflare error page. */
 const PROXY_HEADER = "x-alert-notify-proxy";
@@ -39,6 +46,16 @@ const proxy = http.createServer((req, res) => {
     void liveAddress().then((live) => {
       res.writeHead(live ? 200 : 503, { "content-type": "text/plain" }).end(live ? `${live}${NOTIFY_PATH}` : "");
     });
+    return;
+  }
+  if (req.method === "GET" && req.url === POLL_PATH) {
+    const check = http.request({ ...STORE, path: POLL_PATH, headers: { authorization: req.headers.authorization ?? "" } }, (answer) => {
+      console.log(`Courier check -> ${answer.statusCode}`);
+      res.writeHead(answer.statusCode ?? 502, { "content-type": answer.headers["content-type"] ?? "text/plain" });
+      answer.pipe(res);
+    });
+    check.on("error", () => res.writeHead(502).end());
+    check.end();
     return;
   }
   if (req.method !== "POST" || req.url !== NOTIFY_PATH) {
@@ -67,6 +84,44 @@ function setEnv(values) {
     text = new RegExp(`^${key}=.*$`, "m").test(text) ? text.replace(new RegExp(`^${key}=.*$`, "m"), line) : `${text.trimEnd()}\n${line}\n`;
   }
   writeFileSync(ENV_FILE, text);
+}
+
+function readEnv(file, key) {
+  try {
+    return new RegExp(`^${key}=["']?([^"'\\r\\n]+)`, "m").exec(readFileSync(file, "utf8"))?.[1]?.trim();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Points the dev database's tracking check at this tunnel. It only ever replaces nothing or an
+ * older tunnel: a database that calls a real store is left alone.
+ */
+async function pointCourierCheck(url) {
+  const dbUrl = readEnv(DB_ENV_FILE, "SUPABASE_DB_URL");
+  const secret = readEnv(ENV_FILE, "CRON_SECRET");
+  if (!dbUrl || !secret) return;
+  const postgres = createRequire(DB_ENV_FILE)("postgres").default;
+  const sql = postgres(dbUrl, { max: 1, prepare: false, connect_timeout: 15, idle_timeout: 5, onnotice: () => {} });
+  try {
+    const done = await sql.begin(async (tx) => {
+      const saved = await tx`select id, name, decrypted_secret as value from vault.decrypted_secrets where name in ('courier_poll_url', 'courier_poll_secret')`;
+      const current = saved.find((s) => s.name === "courier_poll_url")?.value;
+      if (current && !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\//.test(current)) return false;
+      for (const [name, value] of [["courier_poll_url", `${url}${POLL_PATH}`], ["courier_poll_secret", secret]]) {
+        const row = saved.find((s) => s.name === name);
+        if (!row) await tx`select vault.create_secret(${value}, ${name})`;
+        else if (row.value !== value) await tx`select vault.update_secret(${row.id}, ${value})`;
+      }
+      return true;
+    });
+    console.log(done ? "The courier check runs every 15 minutes through this address" : "The database's courier check points at a real store: left alone");
+  } catch (error) {
+    console.log(`Couldn't point the courier check here: ${error.message}`);
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
 }
 
 const CHECK_EVERY_MS = 20_000;
@@ -132,7 +187,10 @@ setInterval(async () => {
     if (at !== address) return;
     if (ok) {
       failures = 0;
-      if (confirmed !== at) console.log("Checked: PayFast can reach the store");
+      if (confirmed !== at) {
+        console.log("Checked: PayFast can reach the store");
+        void pointCourierCheck(at);
+      }
       confirmed = at;
       return;
     }

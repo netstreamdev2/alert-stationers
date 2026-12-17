@@ -156,6 +156,10 @@ const bookedSchema = z.object({
 });
 const trackedShipmentSchema = z.object({
   status: z.string(),
+  shipment_estimated_delivery_from: z.string().nullish(),
+  shipment_estimated_delivery_to: z.string().nullish(),
+  collection_hub: z.string().nullish(),
+  delivery_hub: z.string().nullish(),
   tracking_events: z
     .array(
       z.object({
@@ -172,6 +176,8 @@ const trackedShipmentSchema = z.object({
 });
 const trackingSchema = z.union([z.object({ shipments: z.array(trackedShipmentSchema).min(1) }), trackedShipmentSchema]);
 
+// Before the driver has the parcel: still booked, but the shopper sees each step, as on the courier's own page.
+const BEFORE_COLLECTION = new Set(["submitted", "collection-assigned", "collection-accepted", "collection-unassigned", "collection-rejected"]);
 const IN_TRANSIT = new Set([
   "at-hub", "manifested", "ready-for-dispatch", "in-transit", "at-destination-hub", "inbound-customs-and-vat",
   "delivery-scheduled", "delivery-assigned", "delivery-unassigned", "delivery-rejected", "on-hold-internal", "outsourced",
@@ -182,9 +188,54 @@ const PROBLEM = new Set([
   "delivery-failed-attempt", "returned-to-hub", "return-to-hub", "collect-and-return-to-hub", "returned-to-sender", "undeliverable",
 ]);
 
-/** The Courier Guy's status (their docs' list) → ours. Anything else (booking steps, scans) changes nothing. */
+/**
+ * What each of their statuses means, in the shopper's words. Their tracking events come with an
+ * empty message (sandbox, 2026-12-17), so the words are ours; their own message wins when there is one.
+ */
+const STATUS_TEXT: Record<string, string> = {
+  submitted: "The courier has the booking",
+  "collection-assigned": "A driver is assigned to collect it",
+  "collection-accepted": "The driver accepted the collection",
+  "collection-unassigned": "Waiting for a driver to collect it",
+  "collection-rejected": "Waiting for another driver to collect it",
+  collected: "Collected from the store",
+  "at-hub": "At the courier's hub",
+  manifested: "At the courier's hub, ready to move",
+  "ready-for-dispatch": "Ready to leave the hub",
+  "in-transit": "On its way",
+  "at-destination-hub": "At the courier's hub near you",
+  "delivery-scheduled": "Delivery is scheduled",
+  "delivery-assigned": "A driver is assigned to deliver it",
+  "out-for-delivery": "Out for delivery",
+  delivered: "Delivered",
+  "collected-from-locker": "Collected from the locker",
+  "collected-from-counter": "Collected from the counter",
+  "delivery-failed-attempt": "The driver couldn't deliver it this time",
+  "collection-failed-attempt": "The driver couldn't collect it this time",
+  "collection-exception": "There was a problem collecting it",
+  "inbound-customs-and-vat": "Held at customs",
+  "delivery-unassigned": "Waiting for a driver to deliver it",
+  "delivery-rejected": "Waiting for another driver to deliver it",
+  "on-hold-internal": "At the courier's hub",
+  outsourced: "Handed to a partner courier",
+  "on-hold": "On hold with the courier",
+  damaged: "The courier reported damage",
+  "under-query": "The courier is looking into it",
+  "delivery-exception": "There was a problem delivering it",
+  "return-to-hub": "Going back to the courier's hub",
+  "collect-and-return-to-hub": "Going back to the courier's hub",
+  "returned-to-hub": "Back at the courier's hub",
+  "returned-to-sender": "Sent back to the store",
+  undeliverable: "The courier can't deliver it",
+  cancelled: "The courier booking was cancelled",
+};
+const eventText = (status: string, message?: string) =>
+  message?.trim() || STATUS_TEXT[status.toLowerCase().replace(/_/g, "-")] || "Update from the courier";
+
+/** The Courier Guy's status (their docs' list) → ours. Anything else (unknown scans) is left out. */
 function ourStatus(theirs: string): ShipmentStatus | null {
   const s = theirs.toLowerCase().replace(/_/g, "-");
+  if (BEFORE_COLLECTION.has(s)) return "booked";
   if (s === "collected") return "collected";
   if (IN_TRANSIT.has(s)) return "in_transit";
   if (s === "out-for-delivery") return "out_for_delivery";
@@ -262,9 +313,21 @@ export const shiplogicCourier: CourierProvider = {
       const status = ourStatus(e.status);
       const at = new Date(e.date);
       if (!status || Number.isNaN(at.getTime())) return [];
-      return [{ at: at.toISOString(), status, description: e.message?.slice(0, 200) || "Update from the courier", ...(e.location ? { location: e.location.slice(0, 100) } : {}) }];
+      return [{ at: at.toISOString(), status, description: eventText(e.status, e.message).slice(0, 200), ...(e.location ? { location: e.location.slice(0, 100) } : {}) }];
     });
-    return { status: ourStatus(shipment.status) ?? events.at(-1)?.status ?? "booked", events };
+    const time = (s: string | null | undefined) => (s && !Number.isNaN(Date.parse(s)) ? new Date(s).toISOString() : undefined);
+    const etaFrom = time(shipment.shipment_estimated_delivery_from);
+    const etaTo = time(shipment.shipment_estimated_delivery_to);
+    return {
+      status: ourStatus(shipment.status) ?? events.at(-1)?.status ?? "booked",
+      events,
+      details: {
+        ...(etaFrom ? { etaFrom } : {}),
+        ...(etaTo ? { etaTo } : {}),
+        ...(shipment.collection_hub ? { fromHub: shipment.collection_hub } : {}),
+        ...(shipment.delivery_hub ? { toHub: shipment.delivery_hub } : {}),
+      },
+    };
   },
   async label({ providerRef }) {
     // A signed link to the PDF, valid for a week (their docs). Only followed over https.
