@@ -7,12 +7,19 @@ import { Countdown } from "@/components/product/countdown";
 import { PencilMascot } from "@/components/site/mascot";
 import { Ambient, ButtonLink, Tag } from "@/components/ui";
 import { getCatalogue } from "@/lib/catalogue";
+import { cn } from "@/lib/cn";
 import { cssVar } from "@/lib/style";
 import { ListPreview } from "./list-preview";
 
+/** The deal's product, only while it's on a timed special. */
+function dealProduct(slug: string, catalogue: Catalogue) {
+  const product = catalogue.findProduct(slug);
+  return product?.special?.endsAt ? product : undefined;
+}
+
 /** The timed deal, one line in the strip under the hero. Nothing if the product is gone or off special. */
 function Deal({ label, product: slug, catalogue, at }: HeroSection["deal"] & { catalogue: Catalogue; at: number }) {
-  const product = catalogue.findProduct(slug);
+  const product = dealProduct(slug, catalogue);
   const special = product?.special;
   if (!product || !special?.endsAt) return null;
   const discount = percentOff(product.priceCents, special.priceCents);
@@ -48,6 +55,8 @@ function Deal({ label, product: slug, catalogue, at }: HeroSection["deal"] & { c
 export async function Hero({ section }: { section: HeroSection }) {
   const catalogue = await getCatalogue();
   const list = catalogue.findSchoolList(section.schoolList);
+  // A list or deal product that's been removed collapses its space instead of leaving a hole.
+  const hasDeal = dealProduct(section.deal.product, catalogue) !== undefined;
   const titleId = `${section.id}-title`;
   // Each line rises a beat after the one before it.
   const delay = (index: number) => cssVar("--delay", `${80 * (index + 1)}ms`);
@@ -57,7 +66,12 @@ export async function Hero({ section }: { section: HeroSection }) {
     <section aria-labelledby={titleId} className="relative isolate">
       <Ambient className="h-[52rem]" />
 
-      <div className="shell grid grid-cols-1 items-center gap-12 pb-10 pt-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:pb-14 lg:pt-16">
+      <div
+        className={cn(
+          "shell grid grid-cols-1 items-center gap-12 pb-10 pt-8 lg:pb-14 lg:pt-16",
+          list && "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]",
+        )}
+      >
         <div>
           <p className="rise text-[14px] font-bold text-pink">{section.label}</p>
           <h1 id={titleId} className="type-display mt-4 text-[length:clamp(2.75rem,6.4vw,5.25rem)] font-extrabold leading-[0.95] tracking-tight">
@@ -103,11 +117,14 @@ export async function Hero({ section }: { section: HeroSection }) {
       <div className="shell">
         {/* Flat on the paper: two halves between thin rules, arriving after the headline. */}
         <div
-          className="rise grid grid-cols-1 divide-y divide-ink/10 border-y border-ink/10 sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+          className={cn(
+            "rise grid grid-cols-1 divide-y divide-ink/10 border-y border-ink/10",
+            hasDeal && "sm:grid-cols-2 sm:divide-x sm:divide-y-0",
+          )}
           style={cssVar("--delay", `${after + 160}ms`)}
         >
           <Deal {...section.deal} catalogue={catalogue} at={after + 160} />
-          <div className="flex items-center gap-4 py-5 sm:pl-8">
+          <div className={cn("flex items-center gap-4 py-5", hasDeal && "sm:pl-8")}>
             <PulseIcon className="pulse-line size-7 shrink-0 text-pink" strokeWidth={2} />
             <span className="min-w-0">
               <span className="block text-[15px] font-semibold">{section.liveStock.title}</span>
